@@ -1,0 +1,5 @@
+/clinoline
+/dist/
+*.test
+*.out
+coverage.html
