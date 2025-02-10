@@ -52,6 +52,16 @@ func (p *parser) line(l Line) error {
 		return p.end(l)
 	case "fix":
 		return p.fix(l)
+	case "units":
+		return p.units(l)
+	case "calibrate":
+		return p.calibrate(l)
+	case "declination":
+		return p.declination(l)
+	case "backs":
+		return p.backs(l)
+	case "tolerance":
+		return p.tolerance(l)
 	}
 	return p.row(l)
 }
