@@ -52,6 +52,8 @@ func (p *parser) line(l Line) error {
 		return p.end(l)
 	case "fix":
 		return p.fix(l)
+	case "equate":
+		return p.equate(l)
 	case "units":
 		return p.units(l)
 	case "calibrate":
@@ -216,11 +218,42 @@ func reading(tape float64, compass, clino Token, cu, ku measure.AngleUnit) (shot
 	return r, nil
 }
 
+func (p *parser) equate(l Line) error {
+	t := l.Tokens
+	if len(t) < 3 {
+		return errorf(l.Pos(), "equate takes two or more stations")
+	}
+	seen := map[string]bool{}
+	var names []string
+	for _, tok := range t[1:] {
+		st, err := p.station(tok)
+		if err != nil {
+			return err
+		}
+		if seen[st] {
+			return errorf(tok.Pos, "%s is named twice", tok.Text)
+		}
+		seen[st] = true
+		names = append(names, st)
+	}
+	s := p.top().survey
+	s.Equates = append(s.Equates, Equate{Stations: names, Pos: l.Pos()})
+	return nil
+}
+
+// station gives the full name of a station written in the current survey.
+// A plain name belongs to the current survey, and a dotted one reaches
+// into a survey inside it. A leading slash names a station from the top
+// of the file, which is how a survey refers to one outside itself.
 func (p *parser) station(t Token) (string, error) {
-	if !validName(t.Text, true) {
+	name, absolute := strings.CutPrefix(t.Text, "/")
+	if !validName(name, true) {
 		return "", errorf(t.Pos, "%q is not a station name", t.Text)
 	}
-	return p.top().survey.Prefix() + t.Text, nil
+	if absolute {
+		return name, nil
+	}
+	return p.top().survey.Prefix() + name, nil
 }
 
 // validName allows letters, digits, underscores and hyphens, and dots

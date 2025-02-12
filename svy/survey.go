@@ -19,6 +19,7 @@ type Survey struct {
 	Surveys []*Survey
 	Legs    []*Leg
 	Fixes   []Fix
+	Equates []Equate
 }
 
 // Prefix is what this survey puts in front of its station names.
@@ -83,6 +84,13 @@ func (l *Leg) Reduce() (geom.Vec3, shot.Backsight, error) {
 	}
 	v, err := r.Vector(s.Declination)
 	return v, b, err
+}
+
+// Equate says that several names are the same point in the cave, as where
+// two surveys meet at a station each of them named.
+type Equate struct {
+	Stations []string
+	Pos      Pos
 }
 
 // Fix holds a station at a known position, in metres.
