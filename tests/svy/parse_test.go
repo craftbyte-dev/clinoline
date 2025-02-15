@@ -151,6 +151,5 @@ func TestParseProblems(t *testing.T) {
 	parseErr(t, "a b 1 10/400 5/5\n", 1, 10, "full circle")
 	parseErr(t, "a b 1 10 5/5/5\n", 1, 10, "more than one slash")
 	parseErr(t, "survey \"\"\n", 1, 8, "not a survey name")
-	parseErr(t, "a - 1 10 5\n", 1, 3, "not a station name")
 	parseErr(t, "a b 1 \"10 5\n", 1, 7, "not closed")
 }

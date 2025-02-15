@@ -5,8 +5,6 @@ import (
 	"strings"
 
 	"github.com/craftbyte-dev/clinoline/geom"
-	"github.com/craftbyte-dev/clinoline/measure"
-	"github.com/craftbyte-dev/clinoline/shot"
 )
 
 type scope struct {
@@ -16,8 +14,9 @@ type scope struct {
 }
 
 type parser struct {
-	file  string
-	stack []*scope
+	file   string
+	stack  []*scope
+	splays int
 }
 
 func (p *parser) top() *scope { return p.stack[len(p.stack)-1] }
@@ -31,7 +30,7 @@ func Parse(file, text string) (*Survey, error) {
 	}
 	root := &Survey{Pos: Pos{File: file, Line: 1, Col: 1}}
 	p := &parser{file: file}
-	p.stack = []*scope{{survey: root, settings: &Settings{}, names: map[string]Pos{}}}
+	p.stack = []*scope{{survey: root, settings: &Settings{Order: normalOrder}, names: map[string]Pos{}}}
 	for _, l := range lines {
 		if err := p.line(l); err != nil {
 			return nil, err
@@ -64,6 +63,10 @@ func (p *parser) line(l Line) error {
 		return p.backs(l)
 	case "tolerance":
 		return p.tolerance(l)
+	case "data":
+		return p.data(l)
+	case "flags":
+		return p.flags(l)
 	}
 	return p.row(l)
 }
@@ -125,97 +128,6 @@ func (p *parser) fix(l Line) error {
 	s := p.top().survey
 	s.Fixes = append(s.Fixes, Fix{Station: st, At: geom.Vec3{E: xyz[0], N: xyz[1], Z: xyz[2]}, Pos: l.Pos()})
 	return nil
-}
-
-func (p *parser) row(l Line) error {
-	t := l.Tokens
-	if len(t) != 5 {
-		return errorf(l.Pos(), "a row needs from, to, tape, compass and clino, found %d words", len(t))
-	}
-	from, err := p.station(t[0])
-	if err != nil {
-		return err
-	}
-	to, err := p.station(t[1])
-	if err != nil {
-		return err
-	}
-	if from == to {
-		return errorf(t[1].Pos, "a leg cannot run from %s to itself", t[1].Text)
-	}
-	set := p.top().settings
-	tape, err := measure.ParseLength(t[2].Text, set.Units.Tape)
-	if err != nil {
-		return errorf(t[2].Pos, "%v", err)
-	}
-	foreC, backC, err := split(t[3])
-	if err != nil {
-		return err
-	}
-	foreK, backK, err := split(t[4])
-	if err != nil {
-		return err
-	}
-	fore, err := reading(tape, foreC, foreK, set.Units.Compass, set.Units.Clino)
-	if err != nil {
-		return err
-	}
-	leg := &Leg{From: from, To: to, Pos: l.Pos(), Fore: fore, Settings: set}
-	if backC.Text != "" || backK.Text != "" {
-		if backK.Text == "" {
-			return errorf(t[4].Pos, "a back compass needs a back clino too")
-		}
-		back, err := reading(tape, backC, backK, set.Units.BackCompass, set.Units.BackClino)
-		if err != nil {
-			return err
-		}
-		leg.Back = &back
-	}
-	s := p.top().survey
-	s.Legs = append(s.Legs, leg)
-	return nil
-}
-
-// split reads "fore/back" into its two halves. A word with no slash has
-// an empty back.
-func split(t Token) (Token, Token, error) {
-	fore, back, ok := strings.Cut(t.Text, "/")
-	if !ok {
-		return t, Token{}, nil
-	}
-	if strings.Contains(back, "/") {
-		return Token{}, Token{}, errorf(t.Pos, "%q has more than one slash", t.Text)
-	}
-	if fore == "" || back == "" {
-		return Token{}, Token{}, errorf(t.Pos, "%q needs a reading each side of the slash", t.Text)
-	}
-	bp := t.Pos
-	bp.Col += len([]rune(fore)) + 1
-	return Token{Text: fore, Pos: t.Pos}, Token{Text: back, Pos: bp}, nil
-}
-
-func reading(tape float64, compass, clino Token, cu, ku measure.AngleUnit) (shot.Reading, error) {
-	r := shot.Reading{Tape: tape}
-	k, err := measure.ParseClino(clino.Text, ku)
-	if err != nil {
-		return r, errorf(clino.Pos, "%v", err)
-	}
-	r.Clino = k
-	if compass.Text == "" {
-		return r, nil
-	}
-	if compass.Text == "-" {
-		if !k.IsVertical() {
-			return r, errorf(compass.Pos, "only a vertical leg may leave out the compass")
-		}
-		return r, nil
-	}
-	c, err := measure.ParseBearing(compass.Text, cu)
-	if err != nil {
-		return r, errorf(compass.Pos, "%v", err)
-	}
-	r.Compass, r.HasCompass = c, true
-	return r, nil
 }
 
 func (p *parser) equate(l Line) error {

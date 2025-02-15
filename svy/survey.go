@@ -54,6 +54,8 @@ type Settings struct {
 	Cal         shot.Calibrations
 	Back        shot.BackOptions
 	Declination float64
+	Order       Order
+	Flags       Flags
 }
 
 // Units are the graduations the readings were taken in.
@@ -70,6 +72,7 @@ type Leg struct {
 	Fore     shot.Reading
 	// Back is the reading taken from the other end, when there was one.
 	Back     *shot.Reading
+	Flags    Flags
 	Settings *Settings
 }
 
