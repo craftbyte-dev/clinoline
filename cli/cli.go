@@ -1,0 +1,186 @@
+// Package cli is the clinoline command line.
+package cli
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/craftbyte-dev/clinoline/network"
+	"github.com/craftbyte-dev/clinoline/svy"
+)
+
+// Version is the release the command reports.
+const Version = "0.1.0"
+
+// Exit statuses.
+const (
+	OK = 0
+	// Problems means the survey was read but something in it needs
+	// looking at: a file that does not parse, say.
+	Problems = 1
+	// Usage means the command line itself was wrong.
+	Usage = 2
+)
+
+type env struct {
+	stdin          io.Reader
+	stdout, stderr io.Writer
+	args           []string
+}
+
+type usageError struct{ msg string }
+
+func (e usageError) Error() string { return e.msg }
+
+type tool struct {
+	name, args, about string
+	flags             func(fs *flag.FlagSet) func(e *env) error
+}
+
+var tools []tool
+
+func init() {
+	tools = []tool{
+		{"reduce", "[-splays] <file.svy>", "print the position of every station", reduceTool},
+	}
+}
+
+func usage(w io.Writer) {
+	fmt.Fprintln(w, "usage: clinoline <command> [options] <file.svy>")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "commands:")
+	for _, t := range tools {
+		fmt.Fprintf(w, "  %-10s %s\n", t.name, t.about)
+	}
+	fmt.Fprintln(w, "  version    print the version")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, `A file of "-" is read from standard input.`)
+}
+
+// Run runs one command and returns the exit status.
+func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		usage(stderr)
+		return Usage
+	}
+	switch args[0] {
+	case "help", "-h", "-help", "--help":
+		usage(stdout)
+		return OK
+	case "version", "-version", "--version":
+		fmt.Fprintln(stdout, "clinoline", Version)
+		return OK
+	}
+	for _, t := range tools {
+		if t.name != args[0] {
+			continue
+		}
+		fs := flag.NewFlagSet("clinoline "+t.name, flag.ContinueOnError)
+		fs.SetOutput(stderr)
+		fs.Usage = func() {
+			fmt.Fprintf(stderr, "usage: clinoline %s %s\n", t.name, t.args)
+			fs.PrintDefaults()
+		}
+		run := t.flags(fs)
+		if err := fs.Parse(args[1:]); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				return OK
+			}
+			return Usage
+		}
+		e := &env{stdin: stdin, stdout: stdout, stderr: stderr, args: fs.Args()}
+		err := run(e)
+		var ue usageError
+		switch {
+		case err == nil:
+			return OK
+		case errors.As(err, &ue):
+			fmt.Fprintf(stderr, "clinoline %s: %v\n", t.name, err)
+			fs.Usage()
+			return Usage
+		default:
+			fmt.Fprintf(stderr, "clinoline %s: %v\n", t.name, err)
+			return Problems
+		}
+	}
+	fmt.Fprintf(stderr, "clinoline: unknown command %q\n\n", args[0])
+	usage(stderr)
+	return Usage
+}
+
+// oneFile insists on a single file argument.
+func (e *env) oneFile() (string, error) {
+	if len(e.args) != 1 {
+		return "", usageError{"expected one survey file"}
+	}
+	return e.args[0], nil
+}
+
+func (e *env) read(name string) (string, error) {
+	var b []byte
+	var err error
+	if name == "-" {
+		b, err = io.ReadAll(e.stdin)
+	} else {
+		b, err = os.ReadFile(name)
+	}
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+// load reads, parses and builds the network of the one file argument.
+func (e *env) load() (*network.Network, error) {
+	name, err := e.oneFile()
+	if err != nil {
+		return nil, err
+	}
+	text, err := e.read(name)
+	if err != nil {
+		return nil, err
+	}
+	shown := name
+	if name == "-" {
+		shown = "stdin"
+	}
+	root, err := svy.Parse(shown, text)
+	if err != nil {
+		return nil, err
+	}
+	return network.Build(root)
+}
+
+// table writes rows with each column padded to its widest cell. Columns
+// listed in right are aligned to the right, for numbers.
+func table(w io.Writer, rows [][]string, right ...int) {
+	var widths []int
+	for _, r := range rows {
+		for i, c := range r {
+			if i >= len(widths) {
+				widths = append(widths, 0)
+			}
+			widths[i] = max(widths[i], len([]rune(c)))
+		}
+	}
+	isRight := map[int]bool{}
+	for _, i := range right {
+		isRight[i] = true
+	}
+	for _, r := range rows {
+		cells := make([]string, len(r))
+		for i, c := range r {
+			pad := strings.Repeat(" ", widths[i]-len([]rune(c)))
+			if isRight[i] {
+				cells[i] = pad + c
+			} else {
+				cells[i] = c + pad
+			}
+		}
+		fmt.Fprintln(w, strings.TrimRight(strings.Join(cells, "  "), " "))
+	}
+}

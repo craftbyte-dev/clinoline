@@ -1,0 +1,105 @@
+package cli_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/craftbyte-dev/clinoline/cli"
+)
+
+type result struct {
+	code           int
+	stdout, stderr string
+}
+
+func run(t *testing.T, stdin string, args ...string) result {
+	t.Helper()
+	var out, errOut strings.Builder
+	code := cli.Run(args, strings.NewReader(stdin), &out, &errOut)
+	return result{code, out.String(), errOut.String()}
+}
+
+func file(t *testing.T, text string) string {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "cave.svy")
+	if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestHelpAndVersion(t *testing.T) {
+	r := run(t, "", "help")
+	if r.code != cli.OK || !strings.Contains(r.stdout, "usage: clinoline") || !strings.Contains(r.stdout, "reduce") {
+		t.Errorf("help gave %+v", r)
+	}
+	r = run(t, "", "--version")
+	if r.code != cli.OK || r.stdout != "clinoline "+cli.Version+"\n" {
+		t.Errorf("version gave %+v", r)
+	}
+	r = run(t, "")
+	if r.code != cli.Usage || !strings.Contains(r.stderr, "usage:") {
+		t.Errorf("no arguments gave %+v", r)
+	}
+	r = run(t, "", "survey")
+	if r.code != cli.Usage || !strings.Contains(r.stderr, `unknown command "survey"`) {
+		t.Errorf("unknown command gave %+v", r)
+	}
+}
+
+func TestReduce(t *testing.T) {
+	f := file(t, "fix a 100 200 50\na b 10 0 0\nb c 5 90 -90\nb - 1 270 0\n")
+	r := run(t, "", "reduce", f)
+	want := "" +
+		"station     east    north  height\n" +
+		"a        100.000  200.000  50.000\n" +
+		"b        100.000  210.000  50.000\n" +
+		"c        100.000  210.000  45.000\n"
+	if r.code != cli.OK || r.stdout != want || r.stderr != "" {
+		t.Errorf("reduce gave %d\n%s\nwant\n%s\nstderr %s", r.code, r.stdout, want, r.stderr)
+	}
+	r = run(t, "", "reduce", "-splays", f)
+	if !strings.Contains(r.stdout, "~1        99.000  210.000  50.000") {
+		t.Errorf("reduce -splays gave\n%s", r.stdout)
+	}
+}
+
+func TestReduceFromStdinNotesFloatingPieces(t *testing.T) {
+	r := run(t, "a b 10 90 0\n", "reduce", "-")
+	if r.code != cli.OK || !strings.Contains(r.stdout, "b        10.000  0.000   0.000") {
+		t.Errorf("stdout\n%s", r.stdout)
+	}
+	if !strings.Contains(r.stderr, "holding a, so it starts at the origin") {
+		t.Errorf("stderr %q", r.stderr)
+	}
+}
+
+func TestReduceProblems(t *testing.T) {
+	r := run(t, "a b x 0 0\n", "reduce", "-")
+	if r.code != cli.Problems || !strings.Contains(r.stderr, "clinoline reduce: stdin:1:5: length") {
+		t.Errorf("bad survey gave %+v", r)
+	}
+	r = run(t, "", "reduce", filepath.Join(t.TempDir(), "missing.svy"))
+	if r.code != cli.Problems || !strings.Contains(r.stderr, "missing.svy") {
+		t.Errorf("missing file gave %+v", r)
+	}
+	r = run(t, "", "reduce")
+	if r.code != cli.Usage || !strings.Contains(r.stderr, "expected one survey file") || !strings.Contains(r.stderr, "usage: clinoline reduce") {
+		t.Errorf("no file gave %+v", r)
+	}
+	r = run(t, "", "reduce", "-bogus", "x")
+	if r.code != cli.Usage || !strings.Contains(r.stderr, "bogus") {
+		t.Errorf("bad flag gave %+v", r)
+	}
+	r = run(t, "", "reduce", "-h")
+	if r.code != cli.OK || !strings.Contains(r.stderr, "-splays") {
+		t.Errorf("-h gave %+v", r)
+	}
+	f := file(t, "fix a 1 2 3\nfix a 1 2 4\n")
+	r = run(t, "", "reduce", f)
+	if r.code != cli.Problems || !strings.Contains(r.stderr, "already fixed") {
+		t.Errorf("conflicting fixes gave %+v", r)
+	}
+}
