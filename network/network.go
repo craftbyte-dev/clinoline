@@ -24,7 +24,9 @@ type Station struct {
 type Leg struct {
 	From, To int
 	// Vector is the displacement from From to To.
-	Vector    geom.Vec3
+	Vector geom.Vec3
+	// Cov is the covariance of Vector.
+	Cov       geom.Mat3
 	Backsight shot.Backsight
 	Source    *svy.Leg
 }
@@ -106,11 +108,11 @@ func Build(root *svy.Survey) (*Network, error) {
 	}
 
 	for _, l := range legs {
-		v, bs, err := l.Reduce()
+		r, err := l.Reduce()
 		if err != nil {
 			return nil, &svy.Error{Pos: l.Pos, Msg: err.Error()}
 		}
-		n.Legs = append(n.Legs, Leg{From: n.index[l.From], To: n.index[l.To], Vector: v, Backsight: bs, Source: l})
+		n.Legs = append(n.Legs, Leg{From: n.index[l.From], To: n.index[l.To], Vector: r.Vector, Cov: r.Cov, Backsight: r.Backsight, Source: l})
 	}
 	return n, nil
 }

@@ -56,6 +56,9 @@ type Settings struct {
 	Declination float64
 	Order       Order
 	Flags       Flags
+	// SD is the standard deviation of each reading, used to weight the
+	// leg when loops are closed.
+	SD shot.SD
 }
 
 // Units are the graduations the readings were taken in.
@@ -76,9 +79,21 @@ type Leg struct {
 	Settings *Settings
 }
 
+// Reduced is a leg after reduction.
+type Reduced struct {
+	// Vector is the displacement from From to To.
+	Vector geom.Vec3
+	// Cov is the covariance of Vector in square metres.
+	Cov geom.Mat3
+	// Reading is the corrected reading the vector came from, with any back
+	// reading merged in and the bearing still magnetic.
+	Reading   shot.Reading
+	Backsight shot.Backsight
+}
+
 // Reduce corrects the leg for its instruments, merges any back reading,
-// turns it to true north and returns the displacement from From to To.
-func (l *Leg) Reduce() (geom.Vec3, shot.Backsight, error) {
+// turns it to true north and works out how uncertain the result is.
+func (l *Leg) Reduce() (Reduced, error) {
 	s := l.Settings
 	r := s.Cal.Correct(l.Fore)
 	var b shot.Backsight
@@ -86,7 +101,12 @@ func (l *Leg) Reduce() (geom.Vec3, shot.Backsight, error) {
 		r, b = shot.Merge(r, s.Cal.CorrectBack(*l.Back), s.Back)
 	}
 	v, err := r.Vector(s.Declination)
-	return v, b, err
+	if err != nil {
+		return Reduced{}, err
+	}
+	averaged := b.CompassCompared && b.ClinoCompared
+	cov := shot.Covariance(r, measure.Normalise(r.Compass+s.Declination), s.SD, averaged)
+	return Reduced{Vector: v, Cov: cov, Reading: r, Backsight: b}, nil
 }
 
 // Equate says that several names are the same point in the cave, as where

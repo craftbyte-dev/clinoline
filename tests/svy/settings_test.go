@@ -69,10 +69,11 @@ a b 10.1 100 3
 	if math.Abs(cal[shot.Compass].Zero-1.8) > tol {
 		t.Errorf("compass zero stored as %v degrees", cal[shot.Compass].Zero)
 	}
-	v, _, err := l.Reduce()
+	r, err := l.Reduce()
 	if err != nil {
 		t.Fatal(err)
 	}
+	v := r.Vector
 	if math.Abs(v.Len()-10.1) > 1e-9 || math.Abs(v.Bearing()-88.2) > 1e-9 || math.Abs(v.Inclination()-4) > 1e-9 {
 		t.Errorf("reduced %v long %v at %v", v.Len(), v.Bearing(), v.Inclination())
 	}
@@ -102,9 +103,9 @@ a b 1 0 0
 
 func TestDeclination(t *testing.T) {
 	root := parse(t, "declination -2.5\na b 10 2.5 0\n")
-	v, _, err := root.Legs[0].Reduce()
-	if err != nil || !v.Near(geom.Vec3{N: 10}, 1e-9) {
-		t.Errorf("got %v %v", v, err)
+	r, err := root.Legs[0].Reduce()
+	if v := r.Vector; err != nil || !v.Near(geom.Vec3{N: 10}, 1e-9) {
+		t.Errorf("got %v %v", r.Vector, err)
 	}
 }
 
@@ -124,8 +125,8 @@ d e 10 100/280 5/-5
 	if !b.CorrectedCompass || b.CorrectedClino || b.CompassTolerance != 3 || b.ClinoTolerance != 1 {
 		t.Errorf("first options %+v", b)
 	}
-	if _, bs, _ := root.Legs[0].Reduce(); bs.Exceeds {
-		t.Errorf("2.5 within a 3 degree tolerance failed: %+v", bs)
+	if r, _ := root.Legs[0].Reduce(); r.Backsight.Exceeds {
+		t.Errorf("2.5 within a 3 degree tolerance failed: %+v", r.Backsight)
 	}
 	if b := root.Legs[1].Settings.Back; !b.CorrectedCompass || !b.CorrectedClino {
 		t.Errorf("second options %+v", b)
@@ -134,8 +135,8 @@ d e 10 100/280 5/-5
 		t.Errorf("third options %+v", b)
 	}
 	for _, l := range root.Legs[1:] {
-		if _, bs, _ := l.Reduce(); bs.Exceeds {
-			t.Errorf("leg at line %d disagreed: %+v", l.Pos.Line, bs)
+		if r, _ := l.Reduce(); r.Backsight.Exceeds {
+			t.Errorf("leg at line %d disagreed: %+v", l.Pos.Line, r.Backsight)
 		}
 	}
 	root = parse(t, "tolerance clino 4\na b 1 0 0\n")

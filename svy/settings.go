@@ -233,3 +233,38 @@ func (p *parser) tolerance(l Line) error {
 	})
 	return nil
 }
+
+// sd reads "sd tape 0.02 compass 1 clino 1", in metres for the tape and
+// degrees for the angles whatever units the readings are in. Any subset
+// may be given, in any order.
+func (p *parser) sd(l Line) error {
+	t := l.Tokens
+	if len(t) < 3 || len(t)%2 == 0 {
+		return errorf(l.Pos(), "sd takes tape, compass or clino, each with a standard deviation")
+	}
+	next := p.top().settings.SD
+	seen := map[string]bool{}
+	for i := 1; i < len(t); i += 2 {
+		key := strings.ToLower(t[i].Text)
+		if seen[key] {
+			return errorf(t[i].Pos, "%s is given twice", key)
+		}
+		seen[key] = true
+		v, err := strconv.ParseFloat(t[i+1].Text, 64)
+		if err != nil || !(v > 0 && v <= 100) {
+			return errorf(t[i+1].Pos, "%q is not a standard deviation", t[i+1].Text)
+		}
+		switch key {
+		case "tape":
+			next.Tape = v
+		case "compass":
+			next.Compass = v
+		case "clino":
+			next.Clino = v
+		default:
+			return errorf(t[i].Pos, "expected tape, compass or clino, found %q", t[i].Text)
+		}
+	}
+	p.change(func(s *Settings) { s.SD = next })
+	return nil
+}

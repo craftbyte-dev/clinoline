@@ -96,9 +96,10 @@ func TestParseBacksights(t *testing.T) {
 	if l.Back == nil || l.Back.Compass != 221 || l.Back.Clino.Degrees != 6 || l.Back.Tape != 10 {
 		t.Fatalf("back %+v", l.Back)
 	}
-	v, b, err := l.Reduce()
-	if err != nil || b.Exceeds {
-		t.Fatalf("reduce %v %+v %v", v, b, err)
+	r, err := l.Reduce()
+	v := r.Vector
+	if err != nil || r.Backsight.Exceeds {
+		t.Fatalf("reduce %+v %v", r, err)
 	}
 	if math.Abs(v.Bearing()-40.5) > 1e-9 || math.Abs(v.Inclination()+5.5) > 1e-9 {
 		t.Errorf("merged leg points %v at %v", v.Bearing(), v.Inclination())
@@ -117,9 +118,9 @@ func TestReduceUsesDeclination(t *testing.T) {
 	turned := *l.Settings
 	turned.Declination = 90
 	l.Settings = &turned
-	v, _, err := l.Reduce()
-	if err != nil || !v.Near(geom.Vec3{E: 10}, 1e-9) {
-		t.Errorf("got %v %v", v, err)
+	r, err := l.Reduce()
+	if err != nil || !r.Vector.Near(geom.Vec3{E: 10}, 1e-9) {
+		t.Errorf("got %v %v", r.Vector, err)
 	}
 }
 

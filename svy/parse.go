@@ -63,6 +63,8 @@ func (p *parser) line(l Line) error {
 		return p.backs(l)
 	case "tolerance":
 		return p.tolerance(l)
+	case "sd":
+		return p.sd(l)
 	case "data":
 		return p.data(l)
 	case "flags":
