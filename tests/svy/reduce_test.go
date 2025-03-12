@@ -27,6 +27,10 @@ func TestReduceGivesCovariance(t *testing.T) {
 	if s := root.Legs[1].Settings.SD; s != (shot.SD{Tape: 0.01, Compass: 0.5}) {
 		t.Errorf("sd %+v", s)
 	}
+	root = parse(t, "sd clino 0.25\nsd tape 0.02\na b 1 0 0\n")
+	if s := root.Legs[0].Settings.SD; s != (shot.SD{Tape: 0.02, Clino: 0.25}) {
+		t.Errorf("sd lines did not add up: %+v", s)
+	}
 }
 
 func TestReduceAveragedBacksightIsTighter(t *testing.T) {
