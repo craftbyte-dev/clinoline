@@ -103,3 +103,41 @@ func TestReduceProblems(t *testing.T) {
 		t.Errorf("conflicting fixes gave %+v", r)
 	}
 }
+
+const square = "fix a 0 0 0\na b 10 0 0\nb c 10 90 0\nc d 10.5 180 0\nd a 10 270 0\n"
+
+func TestReduceClosesLoops(t *testing.T) {
+	raw := run(t, square, "reduce", "-raw", "-")
+	closed := run(t, square, "reduce", "-")
+	if raw.code != cli.OK || closed.code != cli.OK {
+		t.Fatalf("codes %d %d: %s %s", raw.code, closed.code, raw.stderr, closed.stderr)
+	}
+	// the raw walk reaches d straight from a and leaves c half a metre out
+	if !strings.Contains(raw.stdout, "d        10.000   0.000   0.000") {
+		t.Errorf("raw\n%s", raw.stdout)
+	}
+	if raw.stdout == closed.stdout {
+		t.Error("closing the loop changed nothing")
+	}
+	if !strings.Contains(closed.stdout, "a         0.000   0.000   0.000") {
+		t.Errorf("the fix moved\n%s", closed.stdout)
+	}
+	if strings.Contains(closed.stdout, "-0.000") {
+		t.Errorf("a negative zero was printed\n%s", closed.stdout)
+	}
+}
+
+func TestReduceMoved(t *testing.T) {
+	r := run(t, square, "reduce", "-moved", "-")
+	lines := strings.Split(strings.TrimSpace(r.stdout), "\n")
+	if !strings.HasSuffix(lines[0], "height  moved") || !strings.HasSuffix(lines[1], "0.000") {
+		t.Errorf("moved\n%s", r.stdout)
+	}
+	if strings.HasSuffix(lines[3], " 0.000") {
+		t.Errorf("c was not moved\n%s", r.stdout)
+	}
+	r = run(t, square, "reduce", "-moved", "-raw", "-")
+	if r.code != cli.Usage || !strings.Contains(r.stderr, "cannot be used with -raw") {
+		t.Errorf("-moved -raw gave %+v", r)
+	}
+}

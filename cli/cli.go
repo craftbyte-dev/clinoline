@@ -45,7 +45,7 @@ var tools []tool
 
 func init() {
 	tools = []tool{
-		{"reduce", "[-splays] <file.svy>", "print the position of every station", reduceTool},
+		{"reduce", "[-splays] [-raw | -moved] <file.svy>", "close the loops and print the position of every station", reduceTool},
 		{"loops", "[-limit percent] [-stations] <file.svy>", "list the loops, worst closure first", loopsTool},
 	}
 }
