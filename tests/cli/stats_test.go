@@ -1,0 +1,74 @@
+package cli_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/craftbyte-dev/clinoline/cli"
+)
+
+const shaft = `
+fix top 0 0 300
+top a 30 - DOWN
+a b 40 90 0
+b c 25 - DOWN
+c d 30 0 0
+a - 2 270 0
+flags duplicate
+a b 40 90 0
+flags surface
+top z 12 180 0
+`
+
+func TestStats(t *testing.T) {
+	r := run(t, shaft, "stats", "-")
+	if r.code != cli.OK {
+		t.Fatalf("code %d: %s", r.code, r.stderr)
+	}
+	want := []string{
+		"surveyed length  125.0 m, 70.0 m in plan",
+		"legs             4, and 1 leg of splays (2.0 m)",
+		"duplicate        40.0 m left out",
+		"surface          12.0 m left out",
+		"stations         6, 1 fixed",
+		"loops            1",
+		"depth            55.0 m, from top at 300.0 m to c at 245.0 m",
+		"extent           58.0 m, between z and d",
+		"plan box         40.0 m east by 42.0 m north",
+		"longest leg      40.0 m, a to b",
+	}
+	for _, w := range want {
+		if !strings.Contains(r.stdout, w) {
+			t.Errorf("missing %q in\n%s", w, r.stdout)
+		}
+	}
+}
+
+func TestStatsInFeet(t *testing.T) {
+	r := run(t, "a b 30.48 0 0\n", "stats", "-units", "feet", "-")
+	if !strings.Contains(r.stdout, "surveyed length  100.0 ft, 100.0 ft in plan") {
+		t.Errorf("feet\n%s", r.stdout)
+	}
+	if strings.Contains(r.stdout, "duplicate") || strings.Contains(r.stdout, "surface") {
+		t.Errorf("empty lines shown\n%s", r.stdout)
+	}
+	r = run(t, "a b 9.144 0 0\n", "stats", "-units", "yards", "-")
+	if !strings.Contains(r.stdout, "10.0 yd") {
+		t.Errorf("yards\n%s", r.stdout)
+	}
+	r = run(t, "a b 1 0 0\n", "stats", "-units", "chains", "-")
+	if r.code != cli.Usage || !strings.Contains(r.stderr, "unknown length unit") {
+		t.Errorf("chains gave %+v", r)
+	}
+}
+
+func TestStatsOfNothing(t *testing.T) {
+	r := run(t, "# no legs yet\n", "stats", "-")
+	if r.code != cli.OK || !strings.Contains(r.stdout, "stations         0, 0 fixed") || strings.Contains(r.stdout, "depth") {
+		t.Errorf("empty file\n%s", r.stdout)
+	}
+	r = run(t, "a b x 0 0\n", "stats", "-")
+	if r.code != cli.Problems {
+		t.Errorf("bad file gave %d", r.code)
+	}
+}
