@@ -23,9 +23,15 @@ func newSym(n int) *sym { return &sym{n: n, a: make([]float64, n*n)} }
 func (m *sym) at(i, j int) float64     { return m.a[i*m.n+j] }
 func (m *sym) add(i, j int, v float64) { m.a[i*m.n+j] += v }
 
-// cholesky solves m x = b in place of a copy, by m = L L'. It refuses a
-// pivot that is not clearly positive next to the largest diagonal entry.
-func cholesky(m *sym, b []float64) ([]float64, error) {
+// chol is the lower triangle L of a factored matrix, m = L L'.
+type chol struct {
+	n int
+	l []float64
+}
+
+// factor takes the Cholesky factor of m. It refuses a pivot that is not
+// clearly positive next to the largest diagonal entry.
+func factor(m *sym) (*chol, error) {
 	n := m.n
 	l := make([]float64, n*n)
 	biggest := 0.0
@@ -50,6 +56,12 @@ func cholesky(m *sym, b []float64) ([]float64, error) {
 			l[i*n+j] = s / d
 		}
 	}
+	return &chol{n: n, l: l}, nil
+}
+
+// solve returns x with m x = b, by a forward then a backward substitution.
+func (c *chol) solve(b []float64) []float64 {
+	n, l := c.n, c.l
 	y := make([]float64, n)
 	for i := range n {
 		s := b[i]
@@ -66,5 +78,5 @@ func cholesky(m *sym, b []float64) ([]float64, error) {
 		}
 		x[i] = s / l[i*n+i]
 	}
-	return x, nil
+	return x
 }

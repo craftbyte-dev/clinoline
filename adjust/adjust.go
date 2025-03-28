@@ -21,6 +21,46 @@ type Result struct {
 	// Floating lists the station that anchors each piece of cave with no
 	// fixed station.
 	Floating []int
+
+	unknown map[int]int
+	factor  *chol
+	columns map[int][3][]float64
+}
+
+// Cov is the covariance block between the adjusted positions of two nodes,
+// the stations traverses meet at. It is zero for a node that was held, a
+// fixed station or the anchor of a floating piece, and for any station
+// that is not a node.
+func (r *Result) Cov(a, b int) geom.Mat3 {
+	i, ok := r.unknown[a]
+	j, ok2 := r.unknown[b]
+	if !ok || !ok2 {
+		return geom.Mat3{}
+	}
+	col := r.column(j)
+	var m geom.Mat3
+	for row := range 3 {
+		for c := range 3 {
+			m[row][c] = col[c][3*i+row]
+		}
+	}
+	return m
+}
+
+// column solves for the three columns of the inverse normal matrix that
+// belong to unknown j, once.
+func (r *Result) column(j int) [3][]float64 {
+	if c, ok := r.columns[j]; ok {
+		return c
+	}
+	var c [3][]float64
+	for k := range 3 {
+		e := make([]float64, r.factor.n)
+		e[3*j+k] = 1
+		c[k] = r.factor.solve(e)
+	}
+	r.columns[j] = c
+	return c
 }
 
 // Adjust solves the network. The nodes where traverses meet are placed by
@@ -87,10 +127,13 @@ func Adjust(n *network.Network) (*Result, error) {
 			unknown[s] = len(unknown)
 		}
 	}
+	res.unknown, res.columns = unknown, map[int][3][]float64{}
 	if len(unknown) > 0 {
-		if err := solveNodes(trs, unknown, res.At); err != nil {
+		f, err := solveNodes(trs, unknown, res.At)
+		if err != nil {
 			return nil, err
 		}
+		res.factor = f
 	}
 
 	placed := make([]bool, len(n.Stations))
@@ -165,8 +208,9 @@ func Adjust(n *network.Network) (*Result, error) {
 	return res, nil
 }
 
-// solveNodes places the unknown nodes by least squares on the traverses.
-func solveNodes(trs []network.Traverse, unknown map[int]int, at []geom.Vec3) error {
+// solveNodes places the unknown nodes by least squares on the traverses
+// and returns the factored normal matrix.
+func solveNodes(trs []network.Traverse, unknown map[int]int, at []geom.Vec3) (*chol, error) {
 	m := newSym(3 * len(unknown))
 	b := make([]float64, 3*len(unknown))
 	addBlock := func(i, j int, w geom.Mat3, sign float64) {
@@ -187,7 +231,7 @@ func solveNodes(trs []network.Traverse, unknown map[int]int, at []geom.Vec3) err
 		}
 		w, err := t.Cov.Inverse()
 		if err != nil {
-			return err
+			return nil, err
 		}
 		i, iu := unknown[t.From]
 		j, ju := unknown[t.To]
@@ -207,12 +251,13 @@ func solveNodes(trs []network.Traverse, unknown map[int]int, at []geom.Vec3) err
 			addRHS(i, w.Apply(at[t.To].Sub(t.Vector)))
 		}
 	}
-	x, err := cholesky(m, b)
+	f, err := factor(m)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	x := f.solve(b)
 	for s, k := range unknown {
 		at[s] = geom.Vec3{E: x[3*k], N: x[3*k+1], Z: x[3*k+2]}
 	}
-	return nil
+	return f, nil
 }

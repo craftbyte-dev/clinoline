@@ -87,6 +87,13 @@ a - 50 270 0
 	}
 }
 
+func TestHighestNeedNotComeFirst(t *testing.T) {
+	n, s := summarise(t, "fix low 0 0 0\nlow up 20 - UP\nup over 5 0 10\n")
+	if n.Stations[s.Highest].Name != "over" || n.Stations[s.Lowest].Name != "low" {
+		t.Errorf("highest %s lowest %s", n.Stations[s.Highest].Name, n.Stations[s.Lowest].Name)
+	}
+}
+
 func TestEmptyAndLonely(t *testing.T) {
 	_, s := summarise(t, "")
 	if s.Stations != 0 || s.Highest != -1 || s.Longest != -1 || s.Extent != 0 {

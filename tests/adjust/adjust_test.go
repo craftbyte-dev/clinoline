@@ -1,6 +1,7 @@
 package adjust_test
 
 import (
+	"math"
 	"testing"
 
 	"github.com/craftbyte-dev/clinoline/adjust"
@@ -230,4 +231,31 @@ func TestLonelyStations(t *testing.T) {
 func TestRingOnAFloatingNetwork(t *testing.T) {
 	n, r := solve(t, "a b 10 0 0\nb c 10 120 0\nc a 10.3 240 0\n")
 	consistent(t, n, r)
+}
+
+func TestNodeCovariance(t *testing.T) {
+	// b is held by two routes, so it is better known than either alone
+	n, r := solve(t, "fix a 0 0 0\na p 10 0 0\np b 10 90 0\na q 10 90 0\nq b 10 0 0\nb c 3 0 0\n")
+	a, _ := n.Lookup("a")
+	b, _ := n.Lookup("b")
+	c, _ := n.Lookup("c")
+	if got := r.Cov(a, a); got != (geom.Mat3{}) {
+		t.Errorf("the fix has covariance %v", got)
+	}
+	q := r.Cov(b, b)
+	// the end of the spur carries b's uncertainty and its own leg's
+	if got := r.Cov(c, c); !(got.Trace() > q.Trace()) {
+		t.Errorf("the spur end has variance %v, b %v", got.Trace(), q.Trace())
+	}
+	p, _ := n.Lookup("p")
+	if got := r.Cov(p, b); got != (geom.Mat3{}) {
+		t.Errorf("a station inside a traverse has covariance %v", got)
+	}
+	one := r.Traverses[0].Cov
+	if !(q.Trace() > 0 && q.Trace() < one.Trace()) {
+		t.Errorf("b has variance %v, one route alone %v", q.Trace(), one.Trace())
+	}
+	if math.Abs(q[0][1]-q[1][0]) > 1e-15 || q != r.Cov(b, b) {
+		t.Errorf("covariance %v", q)
+	}
 }
