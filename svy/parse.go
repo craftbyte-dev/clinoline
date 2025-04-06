@@ -65,6 +65,10 @@ func (p *parser) line(l Line) error {
 		return p.tolerance(l)
 	case "sd":
 		return p.sd(l)
+	case "date":
+		return p.date(l)
+	case "team":
+		return p.team(l)
 	case "data":
 		return p.data(l)
 	case "flags":
@@ -87,7 +91,7 @@ func (p *parser) begin(l Line) error {
 	}
 	parent.names[name.Text] = name.Pos
 	path := append(append([]string{}, parent.survey.Path...), name.Text)
-	s := &Survey{Name: name.Text, Path: path, Pos: l.Pos()}
+	s := &Survey{Name: name.Text, Path: path, Pos: l.Pos(), Date: parent.survey.Date}
 	parent.survey.Surveys = append(parent.survey.Surveys, s)
 	p.stack = append(p.stack, &scope{survey: s, settings: parent.settings, names: map[string]Pos{}})
 	return nil

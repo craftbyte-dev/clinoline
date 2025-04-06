@@ -20,6 +20,10 @@ type Survey struct {
 	Legs    []*Leg
 	Fixes   []Fix
 	Equates []Equate
+	// Date is when the survey was done, inherited from the survey around
+	// it unless it has its own date line.
+	Date Dates
+	Team []Member
 }
 
 // Prefix is what this survey puts in front of its station names.
@@ -59,6 +63,8 @@ type Settings struct {
 	// SD is the standard deviation of each reading, used to weight the
 	// leg when loops are closed.
 	SD shot.SD
+	// Date is the date of the survey the leg was read in.
+	Date Dates
 }
 
 // Units are the graduations the readings were taken in.
