@@ -161,6 +161,9 @@ func (p *parser) row(l Line) error {
 	if len(t) != len(order.Columns) {
 		return errorf(l.Pos(), "a row needs %s, found %d words", order.describe(), len(t))
 	}
+	if _, err := set.DeclinationNow(); err != nil {
+		return errorf(l.Pos(), "%v", err)
+	}
 	field := map[Column]Token{}
 	for i, c := range order.Columns {
 		field[c] = t[i]

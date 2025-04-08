@@ -152,17 +152,22 @@ func convertZero(q shot.Quantity, v float64, u Units) float64 {
 }
 
 // declination reads the angle from magnetic to true north, east positive,
-// in degrees whatever the compass is graduated in.
+// in degrees whatever the compass is graduated in, or "auto" to look it
+// up in the magnetic table by the survey date.
 func (p *parser) declination(l Line) error {
 	t := l.Tokens
 	if len(t) != 2 {
-		return errorf(l.Pos(), "declination takes one angle in degrees, east positive")
+		return errorf(l.Pos(), "declination takes one angle in degrees, east positive, or auto")
+	}
+	if t[1].Text == "auto" {
+		p.change(func(s *Settings) { s.AutoDeclination = true })
+		return nil
 	}
 	v, err := strconv.ParseFloat(t[1].Text, 64)
 	if err != nil || !(v >= -90 && v <= 90) {
 		return errorf(t[1].Pos, "%q is not a declination between -90 and 90", t[1].Text)
 	}
-	p.change(func(s *Settings) { s.Declination = v })
+	p.change(func(s *Settings) { s.Declination, s.AutoDeclination = v, false })
 	return nil
 }
 

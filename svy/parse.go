@@ -69,6 +69,8 @@ func (p *parser) line(l Line) error {
 		return p.date(l)
 	case "team":
 		return p.team(l)
+	case "magnetic":
+		return p.magnetic(l)
 	case "data":
 		return p.data(l)
 	case "flags":

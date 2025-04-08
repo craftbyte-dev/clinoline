@@ -1,6 +1,7 @@
 package svy
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/craftbyte-dev/clinoline/geom"
@@ -65,6 +66,22 @@ type Settings struct {
 	SD shot.SD
 	// Date is the date of the survey the leg was read in.
 	Date Dates
+	// Magnetic is the declination table, and AutoDeclination is set when
+	// the declination is to be looked up in it by date.
+	Magnetic        []Magnetic
+	AutoDeclination bool
+}
+
+// DeclinationNow is the declination that applies to legs read with these
+// settings.
+func (s *Settings) DeclinationNow() (float64, error) {
+	if !s.AutoDeclination {
+		return s.Declination, nil
+	}
+	if s.Date.IsZero() {
+		return 0, errors.New("declination auto needs a date line before the readings")
+	}
+	return DeclinationAt(s.Magnetic, s.Date.Mid())
 }
 
 // Units are the graduations the readings were taken in.
@@ -106,12 +123,16 @@ func (l *Leg) Reduce() (Reduced, error) {
 	if l.Back != nil {
 		r, b = shot.Merge(r, s.Cal.CorrectBack(*l.Back), s.Back)
 	}
-	v, err := r.Vector(s.Declination)
+	decl, err := s.DeclinationNow()
+	if err != nil {
+		return Reduced{}, err
+	}
+	v, err := r.Vector(decl)
 	if err != nil {
 		return Reduced{}, err
 	}
 	averaged := b.CompassCompared && b.ClinoCompared
-	cov := shot.Covariance(r, measure.Normalise(r.Compass+s.Declination), s.SD, averaged)
+	cov := shot.Covariance(r, measure.Normalise(r.Compass+decl), s.SD, averaged)
 	return Reduced{Vector: v, Cov: cov, Reading: r, Backsight: b}, nil
 }
 
