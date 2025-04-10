@@ -49,6 +49,7 @@ func init() {
 		{"loops", "[-limit percent] [-stations] <file.svy>", "list the loops, worst closure first", loopsTool},
 		{"stats", "[-units metres|feet] <file.svy>", "report the surveyed length, depth and extent", statsTool},
 		{"blunders", "[-over score] [-all] <file.svy>", "point at the legs most likely to be misread", blundersTool},
+		{"history", "[-trips] <file.svy>", "total the length surveyed by year and by surveyor", historyTool},
 	}
 }
 
@@ -139,13 +140,19 @@ func (e *env) read(name string) (string, error) {
 
 // load reads, parses and builds the network of the one file argument.
 func (e *env) load() (*network.Network, error) {
+	_, n, err := e.loadBoth()
+	return n, err
+}
+
+// loadBoth is load for commands that need the parsed file as well.
+func (e *env) loadBoth() (*svy.Survey, *network.Network, error) {
 	name, err := e.oneFile()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	text, err := e.read(name)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	shown := name
 	if name == "-" {
@@ -153,9 +160,13 @@ func (e *env) load() (*network.Network, error) {
 	}
 	root, err := svy.Parse(shown, text)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return network.Build(root)
+	n, err := network.Build(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	return root, n, nil
 }
 
 // table writes rows with each column padded to its widest cell. Columns
