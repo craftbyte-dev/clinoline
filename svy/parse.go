@@ -71,6 +71,8 @@ func (p *parser) line(l Line) error {
 		return p.team(l)
 	case "magnetic":
 		return p.magnetic(l)
+	case "walls":
+		return p.walls(l)
 	case "data":
 		return p.data(l)
 	case "flags":

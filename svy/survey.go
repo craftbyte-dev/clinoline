@@ -23,8 +23,9 @@ type Survey struct {
 	Equates []Equate
 	// Date is when the survey was done, inherited from the survey around
 	// it unless it has its own date line.
-	Date Dates
-	Team []Member
+	Date  Dates
+	Team  []Member
+	Walls []Walls
 }
 
 // Prefix is what this survey puts in front of its station names.
