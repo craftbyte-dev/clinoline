@@ -50,6 +50,7 @@ func init() {
 		{"stats", "[-units metres|feet] <file.svy>", "report the surveyed length, depth and extent", statsTool},
 		{"blunders", "[-over score] [-all] <file.svy>", "point at the legs most likely to be misread", blundersTool},
 		{"history", "[-trips] <file.svy>", "total the length surveyed by year and by surveyor", historyTool},
+		{"plan", "[-o plan.svg] [-names] [-splays] [-walls=false] [-width px] <file.svy>", "draw the survey from above as SVG", planTool},
 	}
 }
 
