@@ -73,6 +73,8 @@ func (p *parser) line(l Line) error {
 		return p.magnetic(l)
 	case "walls":
 		return p.walls(l)
+	case "extend":
+		return p.extend(l)
 	case "data":
 		return p.data(l)
 	case "flags":

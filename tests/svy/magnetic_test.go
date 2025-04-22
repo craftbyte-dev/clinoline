@@ -49,8 +49,10 @@ func TestDeclinationAtRefuses(t *testing.T) {
 	if got, err := svy.DeclinationAt(one, day("2005-06-01")); err != nil || got != -3 {
 		t.Errorf("one entry gave %v, %v", got, err)
 	}
-	if _, err := svy.DeclinationAt(one, day("2012-01-01")); err == nil || !strings.Contains(err.Error(), "only magnetic entry") {
-		t.Errorf("far from one entry gave %v", err)
+	for _, d := range []string{"2012-01-01", "1985-01-01"} {
+		if _, err := svy.DeclinationAt(one, day(d)); err == nil || !strings.Contains(err.Error(), "only magnetic entry") {
+			t.Errorf("%s, far from one entry, gave %v", d, err)
+		}
 	}
 }
 
