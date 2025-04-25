@@ -11,6 +11,7 @@ import (
 	"github.com/craftbyte-dev/clinoline/adjust"
 	"github.com/craftbyte-dev/clinoline/passage"
 	"github.com/craftbyte-dev/clinoline/render"
+	"github.com/craftbyte-dev/clinoline/svy"
 )
 
 func planTool(fs *flag.FlagSet) func(*env) error {
@@ -35,17 +36,21 @@ func planTool(fs *flag.FlagSet) func(*env) error {
 		for _, p := range problems {
 			fmt.Fprintf(e.stderr, "warning: %v\n", p)
 		}
-		title := root.Name
-		if len(root.Surveys) == 1 && len(root.Legs) == 0 {
-			title = root.Surveys[0].Name
-		}
-		opt := render.Options{Width: *width, Title: title, Names: *names, Splays: *splays, Walls: *walls}
+		opt := render.Options{Width: *width, Title: title(root), Names: *names, Splays: *splays, Walls: *walls}
 		var buf bytes.Buffer
 		if err := render.Plan(&buf, n, res.At, passage.Outlines(n, res.At, w), opt); err != nil {
 			return err
 		}
 		return e.emit(*out, buf.Bytes())
 	}
+}
+
+// title names a drawing after the survey when the file holds just one.
+func title(root *svy.Survey) string {
+	if len(root.Surveys) == 1 && len(root.Legs) == 0 {
+		return root.Surveys[0].Name
+	}
+	return ""
 }
 
 // emit writes a finished file to the named path, or to standard output
