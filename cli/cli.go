@@ -52,6 +52,7 @@ func init() {
 		{"history", "[-trips] <file.svy>", "total the length surveyed by year and by surveyor", historyTool},
 		{"plan", "[-o plan.svg] [-names] [-splays] [-walls=false] [-width px] <file.svy>", "draw the survey from above as SVG", planTool},
 		{"elevation", "[-o elevation.svg] [-names] [-splays] [-walls=false] [-width px] <file.svy>", "draw the extended elevation as SVG", elevationTool},
+		{"export", "[-format csv|dxf] [-o file] [-splays] <file.svy>", "write the stations as CSV or the centre line as DXF", exportTool},
 	}
 }
 
