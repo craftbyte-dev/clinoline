@@ -141,3 +141,23 @@ func TestReduceMoved(t *testing.T) {
 		t.Errorf("-moved -raw gave %+v", r)
 	}
 }
+
+func TestHelpForACommand(t *testing.T) {
+	r := run(t, "", "help", "loops")
+	if r.code != cli.OK || !strings.HasPrefix(r.stdout, "usage: clinoline loops [-limit percent]") {
+		t.Errorf("help loops gave %+v", r)
+	}
+	if !strings.Contains(r.stdout, "List the loops, worst closure first.") || !strings.Contains(r.stdout, "-limit percent") {
+		t.Errorf("help loops\n%s", r.stdout)
+	}
+	r = run(t, "", "help", "survey")
+	if r.code != cli.Usage || !strings.Contains(r.stderr, `no help for "survey"`) {
+		t.Errorf("help survey gave %+v", r)
+	}
+	for _, name := range []string{"reduce", "stats", "blunders", "history", "plan", "elevation", "export"} {
+		r := run(t, "", "help", name)
+		if r.code != cli.OK || !strings.Contains(r.stdout, "options:") {
+			t.Errorf("help %s gave %+v", name, r)
+		}
+	}
+}

@@ -56,6 +56,19 @@ func init() {
 	}
 }
 
+// describe prints one command's synopsis and its flags.
+func describe(w io.Writer, t tool) {
+	fmt.Fprintf(w, "usage: clinoline %s %s\n\n%s.\n", t.name, t.args, strings.ToUpper(t.about[:1])+t.about[1:])
+	fs := flag.NewFlagSet(t.name, flag.ContinueOnError)
+	t.flags(fs)
+	var b strings.Builder
+	fs.SetOutput(&b)
+	fs.PrintDefaults()
+	if b.Len() > 0 {
+		fmt.Fprintf(w, "\noptions:\n%s", b.String())
+	}
+}
+
 func usage(w io.Writer) {
 	fmt.Fprintln(w, "usage: clinoline <command> [options] <file.svy>")
 	fmt.Fprintln(w)
@@ -65,7 +78,8 @@ func usage(w io.Writer) {
 	}
 	fmt.Fprintln(w, "  version    print the version")
 	fmt.Fprintln(w)
-	fmt.Fprintln(w, `A file of "-" is read from standard input.`)
+	fmt.Fprintln(w, `A file of "-" is read from standard input. Run "clinoline help <command>"`)
+	fmt.Fprintln(w, "for a command's options.")
 }
 
 // Run runs one command and returns the exit status.
@@ -76,8 +90,18 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	switch args[0] {
 	case "help", "-h", "-help", "--help":
-		usage(stdout)
-		return OK
+		if len(args) == 1 {
+			usage(stdout)
+			return OK
+		}
+		for _, t := range tools {
+			if t.name == args[1] {
+				describe(stdout, t)
+				return OK
+			}
+		}
+		fmt.Fprintf(stderr, "clinoline: no help for %q\n", args[1])
+		return Usage
 	case "version", "-version", "--version":
 		fmt.Fprintln(stdout, "clinoline", Version)
 		return OK
