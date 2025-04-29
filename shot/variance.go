@@ -7,15 +7,16 @@ import (
 	"github.com/craftbyte-dev/clinoline/measure"
 )
 
-// SD is the standard deviation of each reading: the tape in metres and
-// the two angles in degrees. Zero in any field means the default.
+// SD is the standard deviation of each reading: the tape and a diver's
+// depth gauge in metres and the two angles in degrees. Zero in any field
+// means the default.
 type SD struct {
-	Tape, Compass, Clino float64
+	Tape, Compass, Clino, Depth float64
 }
 
 // DefaultSD is what a careful team with a fibreglass tape and sighting
-// instruments achieves underground.
-var DefaultSD = SD{Tape: 0.05, Compass: 1.5, Clino: 1.5}
+// instruments achieves underground, and a diver with a digital gauge.
+var DefaultSD = SD{Tape: 0.05, Compass: 1.5, Clino: 1.5, Depth: 0.1}
 
 // WithDefaults fills any unset field from DefaultSD.
 func (s SD) WithDefaults() SD {
@@ -27,6 +28,9 @@ func (s SD) WithDefaults() SD {
 	}
 	if s.Clino <= 0 {
 		s.Clino = DefaultSD.Clino
+	}
+	if s.Depth <= 0 {
+		s.Depth = DefaultSD.Depth
 	}
 	return s
 }

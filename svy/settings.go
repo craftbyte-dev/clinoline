@@ -245,7 +245,7 @@ func (p *parser) tolerance(l Line) error {
 func (p *parser) sd(l Line) error {
 	t := l.Tokens
 	if len(t) < 3 || len(t)%2 == 0 {
-		return errorf(l.Pos(), "sd takes tape, compass or clino, each with a standard deviation")
+		return errorf(l.Pos(), "sd takes tape, compass, clino or depth, each with a standard deviation")
 	}
 	next := p.top().settings.SD
 	seen := map[string]bool{}
@@ -266,8 +266,10 @@ func (p *parser) sd(l Line) error {
 			next.Compass = v
 		case "clino":
 			next.Clino = v
+		case "depth":
+			next.Depth = v
 		default:
-			return errorf(t[i].Pos, "expected tape, compass or clino, found %q", t[i].Text)
+			return errorf(t[i].Pos, "expected tape, compass, clino or depth, found %q", t[i].Text)
 		}
 	}
 	p.change(func(s *Settings) { s.SD = next })

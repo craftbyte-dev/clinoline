@@ -65,5 +65,5 @@ func TestSDProblems(t *testing.T) {
 	parseErr(t, "sd tape 0\n", 1, 9, "not a standard deviation")
 	parseErr(t, "sd tape x\n", 1, 9, "not a standard deviation")
 	parseErr(t, "sd tape 1 tape 2\n", 1, 11, "twice")
-	parseErr(t, "sd depth 1\n", 1, 4, "expected tape, compass or clino")
+	parseErr(t, "sd altimeter 1\n", 1, 4, "expected tape, compass, clino or depth")
 }

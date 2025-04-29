@@ -2,6 +2,8 @@ package svy
 
 import (
 	"fmt"
+	"math"
+	"slices"
 	"strings"
 
 	"github.com/craftbyte-dev/clinoline/measure"
@@ -20,6 +22,10 @@ const (
 	// ColIgnore is a field the book has that clinoline does not use, such
 	// as a running total or a note number.
 	ColIgnore
+	// ColFromDepth and ColToDepth are depth gauge readings at each end, in
+	// place of the clino on a diving survey.
+	ColFromDepth
+	ColToDepth
 )
 
 var columnNames = map[string]Column{
@@ -27,11 +33,12 @@ var columnNames = map[string]Column{
 	"tape": ColTape, "length": ColTape,
 	"compass": ColCompass, "bearing": ColCompass,
 	"clino": ColClino, "gradient": ColClino,
-	"ignore": ColIgnore,
+	"ignore":    ColIgnore,
+	"fromdepth": ColFromDepth, "todepth": ColToDepth,
 }
 
 func (c Column) String() string {
-	return [...]string{"from", "to", "tape", "compass", "clino", "ignore"}[c]
+	return [...]string{"from", "to", "tape", "compass", "clino", "ignore", "fromdepth", "todepth"}[c]
 }
 
 // Order is the style of the rows and the order their fields are written.
@@ -41,6 +48,13 @@ type Order struct {
 }
 
 var normalOrder = Order{Style: "normal", Columns: []Column{ColFrom, ColTo, ColTape, ColCompass, ColClino}}
+
+// styles are the kinds of row a data line can ask for, each with the
+// fields it needs in their usual order.
+var styles = map[string]Order{
+	"normal": normalOrder,
+	"diving": {Style: "diving", Columns: []Column{ColFrom, ColTo, ColTape, ColCompass, ColFromDepth, ColToDepth}},
+}
 
 func (o Order) describe() string {
 	var names []string
@@ -96,11 +110,12 @@ func (p *parser) data(l Line) error {
 		return errorf(l.Pos(), "data takes a style, then the fields of a row in order")
 	}
 	style := strings.ToLower(t[1].Text)
-	if style != "normal" {
+	def, ok := styles[style]
+	if !ok {
 		return errorf(t[1].Pos, "unknown data style %q", t[1].Text)
 	}
 	if len(t) == 2 {
-		p.change(func(s *Settings) { s.Order = normalOrder })
+		p.change(func(s *Settings) { s.Order = def })
 		return nil
 	}
 	o := Order{Style: style}
@@ -113,10 +128,13 @@ func (p *parser) data(l Line) error {
 		if seen[c] && c != ColIgnore {
 			return errorf(tok.Pos, "%s is given twice", c)
 		}
+		if c != ColIgnore && !slices.Contains(def.Columns, c) {
+			return errorf(tok.Pos, "%s data has no %s field", style, c)
+		}
 		seen[c] = true
 		o.Columns = append(o.Columns, c)
 	}
-	for _, need := range normalOrder.Columns {
+	for _, need := range def.Columns {
 		if !seen[need] {
 			return errorf(l.Pos(), "%s data needs a %s field", style, need)
 		}
@@ -191,6 +209,9 @@ func (p *parser) row(l Line) error {
 	if err != nil {
 		return err
 	}
+	if order.Style == "diving" {
+		return p.diving(l, leg, tape, foreC, backC, field)
+	}
 	foreK, backK, err := split(field[ColClino])
 	if err != nil {
 		return err
@@ -253,4 +274,42 @@ func reading(tape float64, compass, clino Token, cu, ku measure.AngleUnit) (shot
 	}
 	r.Compass, r.HasCompass = c, true
 	return r, nil
+}
+
+// diving finishes a row of diving data. The leg keeps its two depths and
+// takes its slope from them when it is reduced; a level clino stands in
+// until then.
+func (p *parser) diving(l Line, leg *Leg, tape float64, foreC, backC Token, field map[Column]Token) error {
+	set := leg.Settings
+	var depths [2]float64
+	for i, c := range []Column{ColFromDepth, ColToDepth} {
+		tok := field[c]
+		d, err := measure.ParseLength(tok.Text, set.Units.Depth)
+		if err != nil {
+			return errorf(tok.Pos, "depth: %v", err)
+		}
+		depths[i] = d
+	}
+	if dz := math.Abs(depths[1] - depths[0]); dz > tape+0.1 {
+		return errorf(field[ColToDepth].Pos, "the depth changes by %.2f m on a %.2f m leg", dz, tape)
+	}
+	level := Token{Text: "0", Pos: field[ColFromDepth].Pos}
+	if foreC.Text == "-" {
+		return errorf(foreC.Pos, "a diving leg needs a compass reading")
+	}
+	var err error
+	if leg.Fore, err = reading(tape, foreC, level, set.Units.Compass, measure.Degrees); err != nil {
+		return err
+	}
+	if backC.Text != "" {
+		back, err := reading(tape, backC, level, set.Units.BackCompass, measure.Degrees)
+		if err != nil {
+			return err
+		}
+		leg.Back = &back
+	}
+	leg.Depths = &depths
+	s := p.top().survey
+	s.Legs = append(s.Legs, leg)
+	return nil
 }

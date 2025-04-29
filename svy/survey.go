@@ -2,6 +2,7 @@ package svy
 
 import (
 	"errors"
+	"math"
 	"strings"
 
 	"github.com/craftbyte-dev/clinoline/geom"
@@ -99,7 +100,10 @@ type Leg struct {
 	Pos      Pos
 	Fore     shot.Reading
 	// Back is the reading taken from the other end, when there was one.
-	Back     *shot.Reading
+	Back *shot.Reading
+	// Depths holds the depth gauge readings at From and To on a diving
+	// leg, in metres below the surface, which give the leg its slope.
+	Depths   *[2]float64
 	Flags    Flags
 	Settings *Settings
 }
@@ -125,6 +129,18 @@ func (l *Leg) Reduce() (Reduced, error) {
 	if l.Back != nil {
 		r, b = shot.Merge(r, s.Cal.CorrectBack(*l.Back), s.Back)
 	}
+	sd := s.SD
+	averaged := b.CompassCompared && b.ClinoCompared
+	if l.Depths != nil {
+		gauge := s.Cal[shot.Depth]
+		rise := gauge.Apply(l.Depths[0]) - gauge.Apply(l.Depths[1])
+		r.Clino = measure.Clino{Degrees: slope(rise, r.Tape)}
+		// the slope is only as good as the two gauge readings
+		h := math.Max(r.Tape*math.Cos(r.Clino.Degrees*math.Pi/180), 0.1)
+		sd = sd.WithDefaults()
+		sd.Clino = math.Sqrt2 * sd.Depth / h * 180 / math.Pi
+		averaged = false
+	}
 	decl, err := s.DeclinationNow()
 	if err != nil {
 		return Reduced{}, err
@@ -133,9 +149,17 @@ func (l *Leg) Reduce() (Reduced, error) {
 	if err != nil {
 		return Reduced{}, err
 	}
-	averaged := b.CompassCompared && b.ClinoCompared
-	cov := shot.Covariance(r, measure.Normalise(r.Compass+decl), s.SD, averaged)
+	cov := shot.Covariance(r, measure.Normalise(r.Compass+decl), sd, averaged)
 	return Reduced{Vector: v, Cov: cov, Reading: r, Backsight: b}, nil
+}
+
+// slope is the inclination of a leg of the given length that rises by
+// rise metres, held to vertical when the gauge says more than the tape.
+func slope(rise, tape float64) float64 {
+	if tape <= 0 {
+		return 0
+	}
+	return math.Asin(math.Max(-1, math.Min(1, rise/tape))) * 180 / math.Pi
 }
 
 // Equate says that several names are the same point in the cave, as where
