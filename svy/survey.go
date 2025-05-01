@@ -103,7 +103,9 @@ type Leg struct {
 	Back *shot.Reading
 	// Depths holds the depth gauge readings at From and To on a diving
 	// leg, in metres below the surface, which give the leg its slope.
-	Depths   *[2]float64
+	Depths *[2]float64
+	// Offset is the displacement of a cartesian leg, given directly.
+	Offset   *geom.Vec3
 	Flags    Flags
 	Settings *Settings
 }
@@ -124,6 +126,11 @@ type Reduced struct {
 // turns it to true north and works out how uncertain the result is.
 func (l *Leg) Reduce() (Reduced, error) {
 	s := l.Settings
+	if l.Offset != nil {
+		sd := s.SD.WithDefaults().Tape
+		v := sd*sd + 1e-6
+		return Reduced{Vector: *l.Offset, Cov: geom.Diagonal(v, v, v), Reading: l.Fore}, nil
+	}
 	r := s.Cal.Correct(l.Fore)
 	var b shot.Backsight
 	if l.Back != nil {

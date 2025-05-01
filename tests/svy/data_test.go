@@ -91,7 +91,7 @@ func TestDataAndFlagsProblems(t *testing.T) {
 	parseErr(t, "data topofil from to\n", 1, 6, "unknown data style")
 	parseErr(t, "data normal from to tape compass depth\n", 1, 34, "unknown field")
 	parseErr(t, "data normal from to tape tape compass clino\n", 1, 26, "given twice")
-	parseErr(t, "data normal from to tape compass\n", 1, 1, "needs a clino field")
+	parseErr(t, "data normal from to tape compass\n", 1, 1, "needs the clino field")
 	parseErr(t, "flags\n", 1, 1, "takes none")
 	parseErr(t, "flags none splay\n", 1, 7, "cannot be mixed")
 	parseErr(t, "flags splay none\n", 1, 13, "cannot be mixed")

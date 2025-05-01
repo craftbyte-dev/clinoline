@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/craftbyte-dev/clinoline/geom"
 	"github.com/craftbyte-dev/clinoline/measure"
 	"github.com/craftbyte-dev/clinoline/shot"
 )
@@ -26,6 +27,10 @@ const (
 	// place of the clino on a diving survey.
 	ColFromDepth
 	ColToDepth
+	// ColEast, ColNorth and ColUp are the offsets of a cartesian leg.
+	ColEast
+	ColNorth
+	ColUp
 )
 
 var columnNames = map[string]Column{
@@ -35,10 +40,11 @@ var columnNames = map[string]Column{
 	"clino": ColClino, "gradient": ColClino,
 	"ignore":    ColIgnore,
 	"fromdepth": ColFromDepth, "todepth": ColToDepth,
+	"east": ColEast, "dx": ColEast, "north": ColNorth, "dy": ColNorth, "up": ColUp, "dz": ColUp,
 }
 
 func (c Column) String() string {
-	return [...]string{"from", "to", "tape", "compass", "clino", "ignore", "fromdepth", "todepth"}[c]
+	return [...]string{"from", "to", "tape", "compass", "clino", "ignore", "fromdepth", "todepth", "east", "north", "up"}[c]
 }
 
 // Order is the style of the rows and the order their fields are written.
@@ -52,8 +58,9 @@ var normalOrder = Order{Style: "normal", Columns: []Column{ColFrom, ColTo, ColTa
 // styles are the kinds of row a data line can ask for, each with the
 // fields it needs in their usual order.
 var styles = map[string]Order{
-	"normal": normalOrder,
-	"diving": {Style: "diving", Columns: []Column{ColFrom, ColTo, ColTape, ColCompass, ColFromDepth, ColToDepth}},
+	"normal":    normalOrder,
+	"diving":    {Style: "diving", Columns: []Column{ColFrom, ColTo, ColTape, ColCompass, ColFromDepth, ColToDepth}},
+	"cartesian": {Style: "cartesian", Columns: []Column{ColFrom, ColTo, ColEast, ColNorth, ColUp}},
 }
 
 func (o Order) describe() string {
@@ -136,7 +143,7 @@ func (p *parser) data(l Line) error {
 	}
 	for _, need := range def.Columns {
 		if !seen[need] {
-			return errorf(l.Pos(), "%s data needs a %s field", style, need)
+			return errorf(l.Pos(), "%s data needs the %s field", style, need)
 		}
 	}
 	p.change(func(s *Settings) { s.Order = o })
@@ -200,6 +207,9 @@ func (p *parser) row(l Line) error {
 	}
 	if leg.From == leg.To {
 		return errorf(field[ColTo].Pos, "a leg cannot run from %s to itself", field[ColTo].Text)
+	}
+	if order.Style == "cartesian" {
+		return p.cartesian(leg, field)
 	}
 	tape, err := measure.ParseLength(field[ColTape].Text, set.Units.Tape)
 	if err != nil {
@@ -309,6 +319,31 @@ func (p *parser) diving(l Line, leg *Leg, tape float64, foreC, backC Token, fiel
 		leg.Back = &back
 	}
 	leg.Depths = &depths
+	s := p.top().survey
+	s.Legs = append(s.Legs, leg)
+	return nil
+}
+
+// cartesian finishes a row of offsets, read in the tape's units. They are
+// taken as already pointing at the north the survey is drawn to, so no
+// declination is applied.
+func (p *parser) cartesian(leg *Leg, field map[Column]Token) error {
+	var v [3]float64
+	for i, c := range []Column{ColEast, ColNorth, ColUp} {
+		tok := field[c]
+		text, negative := strings.CutPrefix(tok.Text, "-")
+		m, err := measure.ParseLength(text, leg.Settings.Units.Tape)
+		if err != nil {
+			return errorf(tok.Pos, "%s: %v", c, err)
+		}
+		if negative {
+			m = -m
+		}
+		v[i] = m
+	}
+	off := geom.Vec3{E: v[0], N: v[1], Z: v[2]}
+	leg.Offset = &off
+	leg.Fore = shot.Reading{Tape: off.Len()}
 	s := p.top().survey
 	s.Legs = append(s.Legs, leg)
 	return nil

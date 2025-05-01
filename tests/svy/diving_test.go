@@ -85,7 +85,7 @@ func TestDivingProblems(t *testing.T) {
 	parseErr(t, "data diving\na b 5 10/400 0 1\n", 2, 10, "full circle")
 	parseErr(t, "data diving from to tape compass clino\n", 1, 34, "diving data has no clino field")
 	parseErr(t, "data normal from to tape compass clino fromdepth\n", 1, 40, "normal data has no fromdepth field")
-	parseErr(t, "data diving from to tape compass fromdepth\n", 1, 1, "needs a todepth field")
+	parseErr(t, "data diving from to tape compass fromdepth\n", 1, 1, "needs the todepth field")
 	parseErr(t, "data diving\na b 5 0/x 0 1\n", 2, 9, "bearing")
 }
 
