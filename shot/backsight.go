@@ -41,7 +41,16 @@ type Backsight struct {
 }
 
 func (b Backsight) String() string {
-	return fmt.Sprintf("compass %+.1f clino %+.1f", b.CompassDiff, b.ClinoDiff)
+	return fmt.Sprintf("compass %s clino %s", signed(b.CompassDiff), signed(b.ClinoDiff))
+}
+
+// signed writes a difference to a tenth with its sign, and a difference
+// that rounds to nothing as +0.0 whichever side of zero it fell.
+func signed(v float64) string {
+	if math.Abs(v) < 0.05 {
+		v = 0
+	}
+	return fmt.Sprintf("%+.1f", v)
 }
 
 // Merge combines a fore reading with a back reading of the same leg and

@@ -109,3 +109,10 @@ func TestMergeOneSidedCompass(t *testing.T) {
 		t.Errorf("fore compass only: %+v %+v", got, b)
 	}
 }
+
+func TestBacksightStringHasNoNegativeZero(t *testing.T) {
+	_, b := shot.Merge(reading(5, 10, 0), reading(5, 195, -0.01), shot.BackOptions{})
+	if got := b.String(); got != "compass +5.0 clino +0.0" {
+		t.Errorf("String = %q", got)
+	}
+}

@@ -45,6 +45,7 @@ var tools []tool
 
 func init() {
 	tools = []tool{
+		{"check", "[-long metres] [-loops percent] [-score n] <file.svy>", "query anything in the book that looks wrong", checkTool},
 		{"reduce", "[-splays] [-raw | -moved] <file.svy>", "close the loops and print the position of every station", reduceTool},
 		{"loops", "[-limit percent] [-stations] <file.svy>", "list the loops, worst closure first", loopsTool},
 		{"stats", "[-units metres|feet] <file.svy>", "report the surveyed length, depth and extent", statsTool},
