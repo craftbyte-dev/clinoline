@@ -13,6 +13,7 @@ import (
 func loopsTool(fs *flag.FlagSet) func(*env) error {
 	limit := fs.Float64("limit", 0, "fail when any loop misses by more than this `percent` of its length")
 	all := fs.Bool("stations", false, "list every station a loop passes through, not just the first few")
+	asJSON := fs.Bool("json", false, "write the loops as JSON")
 	return func(e *env) error {
 		if *limit < 0 {
 			return usageError{"the limit cannot be negative"}
@@ -22,6 +23,9 @@ func loopsTool(fs *flag.FlagSet) func(*env) error {
 			return err
 		}
 		loops := n.Loops()
+		if *asJSON {
+			return e.writeJSON(loopsJSON(n, loops))
+		}
 		if len(loops) == 0 {
 			fmt.Fprintln(e.stdout, "no loops: the survey is a tree, so nothing can be checked by closure")
 			return nil

@@ -11,6 +11,7 @@ import (
 
 func statsTool(fs *flag.FlagSet) func(*env) error {
 	units := fs.String("units", "metres", "report lengths in `metres or feet`")
+	asJSON := fs.Bool("json", false, "write the figures as JSON, always in metres")
 	return func(e *env) error {
 		u, err := measure.ParseLengthUnit(*units)
 		if err != nil {
@@ -25,6 +26,9 @@ func statsTool(fs *flag.FlagSet) func(*env) error {
 			return err
 		}
 		s := stats.Summarise(n, res.At)
+		if *asJSON {
+			return e.writeJSON(statsJSON(n, s))
+		}
 		sym := "m"
 		if u == measure.Feet {
 			sym = "ft"

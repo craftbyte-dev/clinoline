@@ -15,6 +15,7 @@ func reduceTool(fs *flag.FlagSet) func(*env) error {
 	splays := fs.Bool("splays", false, "include the far ends of splay legs")
 	raw := fs.Bool("raw", false, "walk out from the fixes without closing the loops")
 	moved := fs.Bool("moved", false, "add a column showing how far closing the loops moved each station")
+	asJSON := fs.Bool("json", false, "write the stations as JSON")
 	return func(e *env) error {
 		if *raw && *moved {
 			return usageError{"-moved compares against the raw walk, so it cannot be used with -raw"}
@@ -31,6 +32,9 @@ func reduceTool(fs *flag.FlagSet) func(*env) error {
 				return err
 			}
 			at, floating = res.At, res.Floating
+		}
+		if *asJSON {
+			return e.writeJSON(stationsJSON(n, at, *splays))
 		}
 		head := []string{"station", "east", "north", "height"}
 		if *moved {
