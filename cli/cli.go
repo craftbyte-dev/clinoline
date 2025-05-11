@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/craftbyte-dev/clinoline/network"
@@ -182,11 +183,13 @@ func (e *env) loadBoth() (*svy.Survey, *network.Network, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	shown := name
+	// includes are found from the file's own folder; from standard input,
+	// from the current one
+	dir, shown := filepath.Dir(name), filepath.Base(name)
 	if name == "-" {
-		shown = "stdin"
+		dir, shown = ".", "stdin"
 	}
-	root, err := svy.Parse(shown, text)
+	root, err := svy.ParseWith(os.DirFS(dir), shown, text)
 	if err != nil {
 		return nil, nil, err
 	}

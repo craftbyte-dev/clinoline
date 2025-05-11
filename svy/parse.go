@@ -1,6 +1,8 @@
 package svy
 
 import (
+	"io/fs"
+	"path"
 	"strconv"
 	"strings"
 
@@ -17,30 +19,70 @@ type parser struct {
 	file   string
 	stack  []*scope
 	splays int
+	// fsys is where included files are read from, and including holds the
+	// files being read now, outermost first, to catch an include loop.
+	fsys      fs.FS
+	including []string
 }
 
 func (p *parser) top() *scope { return p.stack[len(p.stack)-1] }
 
-// Parse reads a survey file. It stops at the first problem and returns it
-// as an *Error.
+// Parse reads a survey from text. It stops at the first problem and
+// returns it as an *Error. A file read this way cannot include others.
 func Parse(file, text string) (*Survey, error) {
-	lines, err := Lex(file, text)
+	return parse(nil, file, text)
+}
+
+// ParseFile reads a survey file from fsys, following its include lines.
+// Included names are relative to the file that includes them, written with
+// forward slashes, and may not climb out of fsys.
+func ParseFile(fsys fs.FS, name string) (*Survey, error) {
+	b, err := fs.ReadFile(fsys, name)
 	if err != nil {
 		return nil, err
 	}
+	return parse(fsys, name, string(b))
+}
+
+// ParseWith reads text already in hand as the file name in fsys, so its
+// include lines are followed from there.
+func ParseWith(fsys fs.FS, name, text string) (*Survey, error) {
+	return parse(fsys, name, text)
+}
+
+func parse(fsys fs.FS, file, text string) (*Survey, error) {
 	root := &Survey{Pos: Pos{File: file, Line: 1, Col: 1}}
-	p := &parser{file: file}
+	p := &parser{file: file, fsys: fsys}
 	p.stack = []*scope{{survey: root, settings: &Settings{Order: normalOrder}, names: map[string]Pos{}}}
-	for _, l := range lines {
-		if err := p.line(l); err != nil {
-			return nil, err
-		}
+	if err := p.run(file, text); err != nil {
+		return nil, err
 	}
 	if len(p.stack) > 1 {
 		s := p.top().survey
 		return nil, errorf(s.Pos, "survey %s is not ended", s.Name)
 	}
 	return root, nil
+}
+
+// run reads the lines of one file into the current scope.
+func (p *parser) run(file, text string) error {
+	lines, err := Lex(file, text)
+	if err != nil {
+		return err
+	}
+	p.including = append(p.including, file)
+	defer func() { p.including = p.including[:len(p.including)-1] }()
+	depth := len(p.stack)
+	for _, l := range lines {
+		if err := p.line(l); err != nil {
+			return err
+		}
+	}
+	if len(p.including) > 1 && len(p.stack) > depth {
+		s := p.top().survey
+		return errorf(s.Pos, "survey %s is not ended before the end of %s", s.Name, file)
+	}
+	return nil
 }
 
 func (p *parser) line(l Line) error {
@@ -79,8 +121,37 @@ func (p *parser) line(l Line) error {
 		return p.data(l)
 	case "flags":
 		return p.flags(l)
+	case "include":
+		return p.include(l)
 	}
 	return p.row(l)
+}
+
+// include reads `include "upper/streamway.svy"` into the current survey,
+// as if its lines were written here.
+func (p *parser) include(l Line) error {
+	t := l.Tokens
+	if len(t) != 2 {
+		return errorf(l.Pos(), "include takes one file name")
+	}
+	if p.fsys == nil {
+		return errorf(l.Pos(), "this survey was not read from a file, so it cannot include one")
+	}
+	here := p.including[len(p.including)-1]
+	name := path.Join(path.Dir(here), strings.ReplaceAll(t[1].Text, "\\", "/"))
+	if !fs.ValidPath(name) {
+		return errorf(t[1].Pos, "%s is outside the folder of the first file", t[1].Text)
+	}
+	for _, f := range p.including {
+		if f == name {
+			return errorf(t[1].Pos, "%s includes itself, by way of %s", name, strings.Join(p.including, " then "))
+		}
+	}
+	b, err := fs.ReadFile(p.fsys, name)
+	if err != nil {
+		return errorf(t[1].Pos, "cannot read %s", name)
+	}
+	return p.run(name, string(b))
 }
 
 func (p *parser) begin(l Line) error {

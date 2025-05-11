@@ -161,3 +161,28 @@ func TestHelpForACommand(t *testing.T) {
 		}
 	}
 }
+
+func TestIncludeFromTheCommandLine(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "parts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		"cave.svy":          "fix a 0 0 0\ninclude parts/one.svy\n",
+		"parts/one.svy":     "a b 10 0 0\n",
+		"parts/missing.svy": "include nowhere.svy\n",
+	}
+	for name, text := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := run(t, "", "reduce", filepath.Join(dir, "cave.svy"))
+	if r.code != cli.OK || !strings.Contains(r.stdout, "b        0.000  10.000") {
+		t.Errorf("include gave %+v", r)
+	}
+	r = run(t, "", "reduce", filepath.Join(dir, "parts", "missing.svy"))
+	if r.code != cli.Problems || !strings.Contains(r.stderr, "missing.svy:1:9: cannot read nowhere.svy") {
+		t.Errorf("missing include gave %+v", r)
+	}
+}
