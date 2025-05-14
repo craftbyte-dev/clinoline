@@ -88,3 +88,11 @@ func TestIncludeProblems(t *testing.T) {
 		t.Errorf("ParseWith gave %v", err)
 	}
 }
+
+func mapFS(files map[string]string) fstest.MapFS {
+	m := fstest.MapFS{}
+	for k, v := range files {
+		m[k] = &fstest.MapFile{Data: []byte(v)}
+	}
+	return m
+}

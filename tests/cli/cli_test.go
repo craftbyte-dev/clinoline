@@ -186,3 +186,11 @@ func TestIncludeFromTheCommandLine(t *testing.T) {
 		t.Errorf("missing include gave %+v", r)
 	}
 }
+
+func TestEveryProblemOnItsOwnLine(t *testing.T) {
+	r := run(t, "a b x 0 0\nb c 1 400 0\n", "reduce", "-")
+	want := "clinoline reduce: stdin:1:5: length \"x\": unexpected 'x'\nclinoline reduce: stdin:2:7: bearing \"400\" is more than a full circle\n"
+	if r.code != cli.Problems || r.stderr != want {
+		t.Errorf("got %d\n%s\nwant\n%s", r.code, r.stderr, want)
+	}
+}

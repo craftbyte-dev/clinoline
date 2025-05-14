@@ -136,7 +136,9 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			fs.Usage()
 			return Usage
 		default:
-			fmt.Fprintf(stderr, "clinoline %s: %v\n", t.name, err)
+			for _, line := range strings.Split(err.Error(), "\n") {
+				fmt.Fprintf(stderr, "clinoline %s: %s\n", t.name, line)
+			}
 			return Problems
 		}
 	}

@@ -1,6 +1,7 @@
 package svy
 
 import (
+	"errors"
 	"io/fs"
 	"path"
 	"strconv"
@@ -23,12 +24,34 @@ type parser struct {
 	// files being read now, outermost first, to catch an include loop.
 	fsys      fs.FS
 	including []string
+	errs      ErrorList
+}
+
+// MaxErrors is how many problems a file may have before reading stops.
+const MaxErrors = 20
+
+// errStop ends the reading once there are too many problems.
+var errStop = errors.New("too many problems")
+
+// fail records a problem and says whether to go on.
+func (p *parser) fail(err error) error {
+	var e *Error
+	if !errors.As(err, &e) {
+		return err
+	}
+	p.errs = append(p.errs, e)
+	if len(p.errs) >= MaxErrors {
+		return errStop
+	}
+	return nil
 }
 
 func (p *parser) top() *scope { return p.stack[len(p.stack)-1] }
 
-// Parse reads a survey from text. It stops at the first problem and
-// returns it as an *Error. A file read this way cannot include others.
+// Parse reads a survey from text. A line with a problem is skipped and
+// reading goes on, so every problem can be put right in one pass; they
+// come back together as an ErrorList, up to MaxErrors of them. A file read
+// this way cannot include others.
 func Parse(file, text string) (*Survey, error) {
 	return parse(nil, file, text)
 }
@@ -54,12 +77,15 @@ func parse(fsys fs.FS, file, text string) (*Survey, error) {
 	root := &Survey{Pos: Pos{File: file, Line: 1, Col: 1}}
 	p := &parser{file: file, fsys: fsys}
 	p.stack = []*scope{{survey: root, settings: &Settings{Order: normalOrder}, names: map[string]Pos{}}}
-	if err := p.run(file, text); err != nil {
+	if err := p.run(file, text); err != nil && err != errStop {
 		return nil, err
 	}
-	if len(p.stack) > 1 {
+	if len(p.stack) > 1 && len(p.errs) < MaxErrors {
 		s := p.top().survey
-		return nil, errorf(s.Pos, "survey %s is not ended", s.Name)
+		p.errs = append(p.errs, errorf(s.Pos, "survey %s is not ended", s.Name))
+	}
+	if len(p.errs) > 0 {
+		return nil, p.errs
 	}
 	return root, nil
 }
@@ -68,19 +94,24 @@ func parse(fsys fs.FS, file, text string) (*Survey, error) {
 func (p *parser) run(file, text string) error {
 	lines, err := Lex(file, text)
 	if err != nil {
-		return err
+		return p.fail(err)
 	}
 	p.including = append(p.including, file)
 	defer func() { p.including = p.including[:len(p.including)-1] }()
 	depth := len(p.stack)
 	for _, l := range lines {
 		if err := p.line(l); err != nil {
-			return err
+			if err := p.fail(err); err != nil {
+				return err
+			}
 		}
 	}
 	if len(p.including) > 1 && len(p.stack) > depth {
 		s := p.top().survey
-		return errorf(s.Pos, "survey %s is not ended before the end of %s", s.Name, file)
+		// close what the file left open, so the includer reads on in the
+		// survey it was in
+		p.stack = p.stack[:depth]
+		return p.fail(errorf(s.Pos, "survey %s is not ended before the end of %s", s.Name, file))
 	}
 	return nil
 }
