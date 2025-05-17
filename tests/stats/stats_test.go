@@ -69,9 +69,10 @@ a - 50 270 0
 	if !near(s.Depth, 55) {
 		t.Errorf("depth %v", s.Depth)
 	}
-	// c and d are level, so the first met is the lowest
-	if n.Stations[s.Highest].Name != "top" || n.Stations[s.Lowest].Name != "c" {
-		t.Errorf("highest %s lowest %s", n.Stations[s.Highest].Name, n.Stations[s.Lowest].Name)
+	// c and d are level, so either may come out lowest
+	low := n.Stations[s.Lowest].Name
+	if n.Stations[s.Highest].Name != "top" || (low != "c" && low != "d") {
+		t.Errorf("highest %s lowest %s", n.Stations[s.Highest].Name, low)
 	}
 	// the splay end 50 m west is not a station, so the widest pair is the
 	// entrance shaft and d

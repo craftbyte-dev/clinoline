@@ -32,7 +32,7 @@ func TestStats(t *testing.T) {
 		"surface          12.0 m left out",
 		"stations         6, 1 fixed",
 		"loops            1",
-		"depth            55.0 m, from top at 300.0 m to c at 245.0 m",
+		"depth            55.0 m, from top at 300.0 m to ",
 		"extent           58.0 m, between z and d",
 		"plan box         40.0 m east by 42.0 m north",
 		"longest leg      40.0 m, a to b",

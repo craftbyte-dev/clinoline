@@ -23,44 +23,23 @@ type Result struct {
 	Floating []int
 
 	unknown map[int]int
-	factor  *chol
-	columns map[int][3][]float64
+	solved  *factored
 }
 
 // Cov is the covariance block between the adjusted positions of two nodes,
-// the stations traverses meet at. It is zero for a node that was held, a
-// fixed station or the anchor of a floating piece, and for any station
-// that is not a node.
+// the stations traverses meet at, when a traverse joins them or they are
+// the same node. It is zero for a node that was held, a fixed station or
+// the anchor of a floating piece, and for any station that is not a node.
 func (r *Result) Cov(a, b int) geom.Mat3 {
 	i, ok := r.unknown[a]
 	j, ok2 := r.unknown[b]
 	if !ok || !ok2 {
 		return geom.Mat3{}
 	}
-	col := r.column(j)
-	var m geom.Mat3
-	for row := range 3 {
-		for c := range 3 {
-			m[row][c] = col[c][3*i+row]
-		}
+	if r.solved.cov == nil {
+		r.solved.covariances()
 	}
-	return m
-}
-
-// column solves for the three columns of the inverse normal matrix that
-// belong to unknown j, once.
-func (r *Result) column(j int) [3][]float64 {
-	if c, ok := r.columns[j]; ok {
-		return c
-	}
-	var c [3][]float64
-	for k := range 3 {
-		e := make([]float64, r.factor.n)
-		e[3*j+k] = 1
-		c[k] = r.factor.solve(e)
-	}
-	r.columns[j] = c
-	return c
+	return r.solved.block(i, j)
 }
 
 // Adjust solves the network. The nodes where traverses meet are placed by
@@ -127,13 +106,13 @@ func Adjust(n *network.Network) (*Result, error) {
 			unknown[s] = len(unknown)
 		}
 	}
-	res.unknown, res.columns = unknown, map[int][3][]float64{}
+	res.unknown = unknown
 	if len(unknown) > 0 {
 		f, err := solveNodes(trs, unknown, res.At)
 		if err != nil {
 			return nil, err
 		}
-		res.factor = f
+		res.solved = f
 	}
 
 	placed := make([]bool, len(n.Stations))
@@ -209,22 +188,9 @@ func Adjust(n *network.Network) (*Result, error) {
 }
 
 // solveNodes places the unknown nodes by least squares on the traverses
-// and returns the factored normal matrix.
-func solveNodes(trs []network.Traverse, unknown map[int]int, at []geom.Vec3) (*chol, error) {
-	m := newSym(3 * len(unknown))
-	b := make([]float64, 3*len(unknown))
-	addBlock := func(i, j int, w geom.Mat3, sign float64) {
-		for r := range 3 {
-			for c := range 3 {
-				m.add(3*i+r, 3*j+c, sign*w[r][c])
-			}
-		}
-	}
-	addRHS := func(i int, v geom.Vec3) {
-		b[3*i] += v.E
-		b[3*i+1] += v.N
-		b[3*i+2] += v.Z
-	}
+// and returns the eliminated system.
+func solveNodes(trs []network.Traverse, unknown map[int]int, at []geom.Vec3) (*factored, error) {
+	sys := newSystem(len(unknown))
 	for _, t := range trs {
 		if t.From == t.To {
 			continue
@@ -237,27 +203,25 @@ func solveNodes(trs []network.Traverse, unknown map[int]int, at []geom.Vec3) (*c
 		j, ju := unknown[t.To]
 		switch {
 		case iu && ju:
-			addBlock(i, i, w, 1)
-			addBlock(j, j, w, 1)
-			addBlock(i, j, w, -1)
-			addBlock(j, i, w, -1)
-			addRHS(j, w.Apply(t.Vector))
-			addRHS(i, w.Apply(t.Vector).Neg())
+			sys.diag[i] = sys.diag[i].Add(w)
+			sys.diag[j] = sys.diag[j].Add(w)
+			sys.link(i, j, w.Scale(-1))
+			sys.rhs[j] = sys.rhs[j].Add(w.Apply(t.Vector))
+			sys.rhs[i] = sys.rhs[i].Sub(w.Apply(t.Vector))
 		case ju:
-			addBlock(j, j, w, 1)
-			addRHS(j, w.Apply(at[t.From].Add(t.Vector)))
+			sys.diag[j] = sys.diag[j].Add(w)
+			sys.rhs[j] = sys.rhs[j].Add(w.Apply(at[t.From].Add(t.Vector)))
 		case iu:
-			addBlock(i, i, w, 1)
-			addRHS(i, w.Apply(at[t.To].Sub(t.Vector)))
+			sys.diag[i] = sys.diag[i].Add(w)
+			sys.rhs[i] = sys.rhs[i].Add(w.Apply(at[t.To].Sub(t.Vector)))
 		}
 	}
-	f, err := factor(m)
+	f, err := sys.solve()
 	if err != nil {
 		return nil, err
 	}
-	x := f.solve(b)
 	for s, k := range unknown {
-		at[s] = geom.Vec3{E: x[3*k], N: x[3*k+1], Z: x[3*k+2]}
+		at[s] = f.x[k]
 	}
 	return f, nil
 }
