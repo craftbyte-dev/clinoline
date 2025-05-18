@@ -70,3 +70,22 @@ jobs:
           total=$(go tool cover -func=coverage.out | awk '/^total:/ {sub("%", "", $3); print $3}')
           echo "total coverage $total%"
           awk -v t="$total" 'BEGIN { exit !(t >= 90) }'
+
+  fuzz:
+    name: fuzz the readers
+    runs-on: ubuntu-24.04
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.5"
+          cache: false
+      - name: lengths
+        run: go test ./tests/measure -run '^$' -fuzz '^FuzzParseLength$' -fuzztime 20s
+      - name: bearings
+        run: go test ./tests/measure -run '^$' -fuzz '^FuzzParseBearing$' -fuzztime 20s
+      - name: clinos
+        run: go test ./tests/measure -run '^$' -fuzz '^FuzzParseClino$' -fuzztime 20s
+      - name: whole files through to the adjustment
+        run: go test ./tests/svy -run '^$' -fuzz '^FuzzParse$' -fuzztime 40s
