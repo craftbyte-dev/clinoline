@@ -137,7 +137,7 @@ func (l *Leg) Reduce() (Reduced, error) {
 		r, b = shot.Merge(r, s.Cal.CorrectBack(*l.Back), s.Back)
 	}
 	sd := s.SD
-	averaged := b.CompassCompared && b.ClinoCompared
+	averaged := b
 	if l.Depths != nil {
 		gauge := s.Cal[shot.Depth]
 		rise := gauge.Apply(l.Depths[0]) - gauge.Apply(l.Depths[1])
@@ -146,7 +146,7 @@ func (l *Leg) Reduce() (Reduced, error) {
 		h := math.Max(r.Tape*math.Cos(r.Clino.Degrees*math.Pi/180), 0.1)
 		sd = sd.WithDefaults()
 		sd.Clino = math.Sqrt2 * sd.Depth / h * 180 / math.Pi
-		averaged = false
+		averaged.ClinoCompared = false
 	}
 	decl, err := s.DeclinationNow()
 	if err != nil {

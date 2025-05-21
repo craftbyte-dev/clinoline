@@ -2,6 +2,7 @@ package adjust_test
 
 import (
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/craftbyte-dev/clinoline/adjust"
@@ -257,5 +258,32 @@ func TestNodeCovariance(t *testing.T) {
 	}
 	if math.Abs(q[0][1]-q[1][0]) > 1e-15 || q != r.Cov(b, b) {
 		t.Errorf("covariance %v", q)
+	}
+}
+
+func TestBacksightedLegsTakeLessCorrection(t *testing.T) {
+	// two east legs in a loop that misses north to south; the one read
+	// from both ends is the better known, so it takes less of the error
+	src := `
+fix a 0 0 0
+a b 10 0 0
+b c 10 90/270 0/0
+c d 10.5 180 0
+d a 10 270 0
+`
+	_, r := solve(t, src)
+	backed, plain := r.Correction[1].Len(), r.Correction[3].Len()
+	if !(backed < plain*0.7) {
+		t.Errorf("the backsighted leg took %v, the plain one %v", backed, plain)
+	}
+	// between them the east legs take nearly all of the half metre
+	if total := backed + plain; total < 0.45 || total > 0.5 {
+		t.Errorf("the east legs took %v of the 0.5 m", total)
+	}
+	// with the clino alone read back the compass is no better known, so
+	// the north to south correction is shared evenly again
+	_, r = solve(t, strings.Replace(src, "90/270 0/0", "90 0/0", 1))
+	if a, b := r.Correction[1].Len(), r.Correction[3].Len(); math.Abs(a-b) > 1e-6 {
+		t.Errorf("a clino backsight changed the sideways weight: %v against %v", a, b)
 	}
 }

@@ -41,16 +41,19 @@ const floor = 1e-6
 
 // Covariance is the 3 by 3 covariance of the leg's displacement, found by
 // carrying the reading errors through the reduction to first order. The
-// bearing must already be the one Vector used. When averaged is set the
-// angles were the mean of a fore and a back reading, which halves their
-// variance.
-func Covariance(r Reading, bearing float64, sd SD, averaged bool) geom.Mat3 {
+// bearing must already be the one Vector used. An angle that was the mean
+// of a fore and a back reading, as the backsight records, has half the
+// variance of one reading, and each angle is judged on its own: a back
+// clino with no back compass tightens only the clino.
+func Covariance(r Reading, bearing float64, sd SD, backs Backsight) geom.Mat3 {
 	sd = sd.WithDefaults()
 	sL := sd.Tape
 	sb := sd.Compass * math.Pi / 180
 	sc := sd.Clino * math.Pi / 180
-	if averaged {
+	if backs.CompassCompared {
 		sb /= math.Sqrt2
+	}
+	if backs.ClinoCompared {
 		sc /= math.Sqrt2
 	}
 	L := r.Tape

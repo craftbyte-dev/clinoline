@@ -41,10 +41,11 @@ func TestReduceAveragedBacksightIsTighter(t *testing.T) {
 	if !(both.Cov.Trace() < plain.Cov.Trace()) {
 		t.Errorf("a full backsight did not tighten the leg: %v against %v", both.Cov.Trace(), plain.Cov.Trace())
 	}
-	if math.Abs(clinoOnly.Cov.Trace()-plain.Cov.Trace()) > 1e-12 {
-		t.Errorf("a half backsight was counted as a full one")
+	// the back clino tightens the height but leaves the sideways spread
+	if !(clinoOnly.Cov.Trace() < plain.Cov.Trace() && clinoOnly.Cov.Trace() > both.Cov.Trace()) {
+		t.Errorf("traces: plain %v, clino only %v, both %v", plain.Cov.Trace(), clinoOnly.Cov.Trace(), both.Cov.Trace())
 	}
-	if !both.Backsight.CompassCompared || both.Reading.Compass != 30 {
+	if !both.Backsight.CompassCompared || clinoOnly.Backsight.CompassCompared || both.Reading.Compass != 30 {
 		t.Errorf("reduced %+v", both)
 	}
 }
