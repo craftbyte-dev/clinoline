@@ -55,6 +55,7 @@ func init() {
 		{"plan", "[-o plan.svg] [-names] [-splays] [-walls=false] [-width px] <file.svy>", "draw the survey from above as SVG", planTool},
 		{"elevation", "[-o elevation.svg] [-names] [-splays] [-walls=false] [-width px] <file.svy>", "draw the extended elevation as SVG", elevationTool},
 		{"export", "[-format csv|dxf] [-o file] [-splays] <file.svy>", "write the stations as CSV or the centre line as DXF", exportTool},
+		{"calib", "[-legs] <course.svy>", "work out instrument corrections from a calibration course", calibTool},
 	}
 }
 
