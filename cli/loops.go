@@ -50,7 +50,7 @@ func loopsTool(fs *flag.FlagSet) func(*env) error {
 			m := l.Misclosure
 			rows = append(rows, []string{
 				fmt.Sprint(i + 1), fmt.Sprint(len(l.Steps)), fmt.Sprintf("%.2f", l.Length), fmt.Sprintf("%.3f", m.Len()),
-				fmt.Sprintf("%+.3f", m.E), fmt.Sprintf("%+.3f", m.N), fmt.Sprintf("%+.3f", m.Z),
+				signed(m.E, 3), signed(m.N, 3), signed(m.Z, 3),
 				fmt.Sprintf("%.2f%%", l.Error()) + mark, through(n, l, *all),
 			})
 		}
@@ -79,11 +79,4 @@ func through(n *network.Network, l network.Loop, all bool) string {
 		return prefix + strings.Join(names[:3], " ") + " ... " + strings.Join(names[len(names)-2:], " ")
 	}
 	return prefix + strings.Join(names, " ")
-}
-
-func plural(k int, one, many string) string {
-	if k == 1 {
-		return "1 " + one
-	}
-	return fmt.Sprintf("%d %s", k, many)
 }

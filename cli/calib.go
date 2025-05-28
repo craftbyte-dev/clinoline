@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/craftbyte-dev/clinoline/calib"
+	"github.com/craftbyte-dev/clinoline/measure"
 )
 
 func calibTool(fs *flag.FlagSet) func(*env) error {
@@ -29,8 +30,8 @@ func calibTool(fs *flag.FlagSet) func(*env) error {
 				rows = append(rows, []string{
 					l.Source.From + " " + l.Source.To,
 					fixed(l.Read.Tape, 3), fixed(t.Len(), 3),
-					fmt.Sprintf("%+.2f", l.Read.Compass+l.Declination-t.Bearing()),
-					fmt.Sprintf("%+.2f", l.Read.Clino.Degrees-t.Inclination()),
+					signed(measure.Difference(t.Bearing(), l.Read.Compass+l.Declination), 2),
+					signed(l.Read.Clino.Degrees-t.Inclination(), 2),
 				})
 			}
 			table(e.stdout, rows, 1, 2, 3, 4)
@@ -39,14 +40,14 @@ func calibTool(fs *flag.FlagSet) func(*env) error {
 		rows := [][]string{{"instrument", "legs", "zero", "scatter"}}
 		add := func(name string, a calib.Angle) {
 			if a.N > 0 {
-				rows = append(rows, []string{name, fmt.Sprint(a.N), fmt.Sprintf("%+.2f deg", a.Zero), fmt.Sprintf("%.2f deg", a.SD)})
+				rows = append(rows, []string{name, fmt.Sprint(a.N), signed(a.Zero, 2) + " deg", fmt.Sprintf("%.2f deg", a.SD)})
 			}
 		}
 		add("compass", r.Compass)
 		add("clino", r.Clino)
 		add("back compass", r.BackCompass)
 		add("back clino", r.BackClino)
-		rows = append(rows, []string{"tape", fmt.Sprint(r.Tape.N), fmt.Sprintf("%+.3f m", r.Tape.Zero), fmt.Sprintf("%.3f m, scale %.4f", r.Tape.SD, r.Tape.Scale)})
+		rows = append(rows, []string{"tape", fmt.Sprint(r.Tape.N), signed(r.Tape.Zero, 3) + " m", fmt.Sprintf("%.3f m, scale %.4f", r.Tape.SD, r.Tape.Scale)})
 		table(e.stdout, rows, 1)
 		if lines := r.Lines(); lines != "" {
 			fmt.Fprintf(e.stdout, "\nto correct readings taken with these instruments:\n\n%s", lines)

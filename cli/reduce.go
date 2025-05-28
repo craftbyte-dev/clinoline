@@ -3,11 +3,8 @@ package cli
 import (
 	"flag"
 	"fmt"
-	"strconv"
-	"strings"
 
 	"github.com/craftbyte-dev/clinoline/adjust"
-	"github.com/craftbyte-dev/clinoline/geom"
 	"github.com/craftbyte-dev/clinoline/svy"
 )
 
@@ -57,17 +54,4 @@ func reduceTool(fs *flag.FlagSet) func(*env) error {
 		}
 		return nil
 	}
-}
-
-func coords(v geom.Vec3) []string {
-	return []string{fixed(v.E, 3), fixed(v.N, 3), fixed(v.Z, 3)}
-}
-
-// fixed formats a number to the given places, never as a negative zero.
-func fixed(v float64, places int) string {
-	s := strconv.FormatFloat(v, 'f', places, 64)
-	if strings.Trim(s, "-0.") == "" {
-		return strings.TrimPrefix(s, "-")
-	}
-	return s
 }

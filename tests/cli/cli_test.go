@@ -194,3 +194,19 @@ func TestEveryProblemOnItsOwnLine(t *testing.T) {
 		t.Errorf("got %d\n%s\nwant\n%s", r.code, r.stderr, want)
 	}
 }
+
+func TestNoNegativeZerosInSignedColumns(t *testing.T) {
+	// the loop closes exactly east and up, so those columns must read +0
+	r := run(t, "fix a 0 0 0\na b 10 0 0\nb c 10 90 0\nc d 10.5 180 0\nd a 10 270 0\n", "loops", "-")
+	if strings.Contains(r.stdout, "-0.000") || !strings.Contains(r.stdout, "+0.000  -0.500  +0.000") {
+		t.Errorf("loops\n%s", r.stdout)
+	}
+}
+
+func TestLongTraversesCountTheirLegs(t *testing.T) {
+	src := "fix a 0 0 0\na p 5 0 0\np p2 5 0 0\np2 b 10 90 0\na q 10 90 0\nq b 10 0 0\na r 7.0710678 45 0\nr b 7.0710678 45 0\n"
+	r := run(t, src, "blunders", "-all", "-")
+	if !strings.Contains(r.stdout, "a to b, 3 legs") || !strings.Contains(r.stdout, "a to b by q") {
+		t.Errorf("blunders\n%s", r.stdout)
+	}
+}

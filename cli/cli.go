@@ -202,33 +202,3 @@ func (e *env) loadBoth() (*svy.Survey, *network.Network, error) {
 	}
 	return root, n, nil
 }
-
-// table writes rows with each column padded to its widest cell. Columns
-// listed in right are aligned to the right, for numbers.
-func table(w io.Writer, rows [][]string, right ...int) {
-	var widths []int
-	for _, r := range rows {
-		for i, c := range r {
-			if i >= len(widths) {
-				widths = append(widths, 0)
-			}
-			widths[i] = max(widths[i], len([]rune(c)))
-		}
-	}
-	isRight := map[int]bool{}
-	for _, i := range right {
-		isRight[i] = true
-	}
-	for _, r := range rows {
-		cells := make([]string, len(r))
-		for i, c := range r {
-			pad := strings.Repeat(" ", widths[i]-len([]rune(c)))
-			if isRight[i] {
-				cells[i] = pad + c
-			} else {
-				cells[i] = c + pad
-			}
-		}
-		fmt.Fprintln(w, strings.TrimRight(strings.Join(cells, "  "), " "))
-	}
-}

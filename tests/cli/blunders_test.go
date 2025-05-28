@@ -21,7 +21,7 @@ func TestBlundersNamesTheLine(t *testing.T) {
 	if !strings.HasPrefix(lines[0], "score") {
 		t.Errorf("header %q", lines[0])
 	}
-	if !strings.Contains(lines[1], "a to b, 2 legs") || !strings.Contains(lines[1], "stdin:5:1 q to b, compass read from the wrong end") {
+	if !strings.Contains(lines[1], "a to b by q") || !strings.Contains(lines[1], "stdin:5:1 q to b, compass read from the wrong end") {
 		t.Errorf("worst line %q", lines[1])
 	}
 	if !strings.Contains(lines[1], "20.00 m") {

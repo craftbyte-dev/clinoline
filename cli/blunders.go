@@ -49,11 +49,17 @@ func blundersTool(fs *flag.FlagSet) func(*env) error {
 	}
 }
 
+// describeTraverse names a traverse by its ends, and by its one middle
+// station too when it has only two legs, since parallel routes between
+// the same two junctions are otherwise told apart only by their lengths.
 func describeTraverse(n *network.Network, t network.Traverse) string {
 	st := n.TraverseStations(t)
 	first, last := n.Stations[st[0]].Name, n.Stations[st[len(st)-1]].Name
-	if len(t.Steps) == 1 {
+	switch len(t.Steps) {
+	case 1:
 		return first + " to " + last
+	case 2:
+		return fmt.Sprintf("%s to %s by %s", first, last, n.Stations[st[1]].Name)
 	}
 	return fmt.Sprintf("%s to %s, %d legs", first, last, len(t.Steps))
 }
@@ -69,9 +75,9 @@ func likely(n *network.Network, s blunder.Suspect) string {
 	what := g.Kind.String()
 	switch g.Kind {
 	case blunder.TapeMisread:
-		what = fmt.Sprintf("tape out by %+.2f m", g.By)
+		what = "tape out by " + signed(g.By, 2) + " m"
 	case blunder.CompassMisread:
-		what = fmt.Sprintf("compass out by %+.1f degrees", g.By)
+		what = "compass out by " + signed(g.By, 1) + " degrees"
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s %s to %s, %s", src.Pos, src.From, src.To, what)
