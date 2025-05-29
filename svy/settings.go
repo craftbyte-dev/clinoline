@@ -275,3 +275,31 @@ func (p *parser) sd(l Line) error {
 	p.change(func(s *Settings) { s.SD = next })
 	return nil
 }
+
+// grid reads "grid convergence -0.85" or "grid scale 0.99962", for a
+// survey whose fixes are in a map projection rather than true north.
+func (p *parser) grid(l Line) error {
+	t := l.Tokens
+	if len(t) != 3 {
+		return errorf(l.Pos(), "grid takes convergence or scale, then its value")
+	}
+	v, err := strconv.ParseFloat(t[2].Text, 64)
+	if err != nil {
+		return errorf(t[2].Pos, "%q is not a number", t[2].Text)
+	}
+	switch strings.ToLower(t[1].Text) {
+	case "convergence":
+		if !(v >= -10 && v <= 10) {
+			return errorf(t[2].Pos, "a convergence of %s is not on any map projection in use", t[2].Text)
+		}
+		p.change(func(s *Settings) { s.Convergence = v })
+	case "scale":
+		if !(v >= 0.99 && v <= 1.01) {
+			return errorf(t[2].Pos, "a scale factor of %s is too far from 1 for a map projection", t[2].Text)
+		}
+		p.change(func(s *Settings) { s.GridScale = v })
+	default:
+		return errorf(t[1].Pos, "expected convergence or scale, found %q", t[1].Text)
+	}
+	return nil
+}

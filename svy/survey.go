@@ -73,6 +73,11 @@ type Settings struct {
 	// the declination is to be looked up in it by date.
 	Magnetic        []Magnetic
 	AutoDeclination bool
+	// Convergence is the angle from true north to grid north, east
+	// positive, and GridScale the projection's scale factor, which plan
+	// distances are multiplied by. Zero means 1.
+	Convergence float64
+	GridScale   float64
 }
 
 // DeclinationNow is the declination that applies to legs read with these
@@ -152,11 +157,18 @@ func (l *Leg) Reduce() (Reduced, error) {
 	if err != nil {
 		return Reduced{}, err
 	}
-	v, err := r.Vector(decl)
+	// magnetic to true by the declination, then true to grid
+	turn := decl - s.Convergence
+	v, err := r.Vector(turn)
 	if err != nil {
 		return Reduced{}, err
 	}
-	cov := shot.Covariance(r, measure.Normalise(r.Compass+decl), sd, averaged)
+	cov := shot.Covariance(r, measure.Normalise(r.Compass+turn), sd, averaged)
+	if k := s.GridScale; k != 0 && k != 1 {
+		v.E, v.N = v.E*k, v.N*k
+		g := geom.Diagonal(k, k, 1)
+		cov = g.Mul(cov).Mul(g)
+	}
 	return Reduced{Vector: v, Cov: cov, Reading: r, Backsight: b}, nil
 }
 
