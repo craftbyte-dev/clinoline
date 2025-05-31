@@ -88,7 +88,7 @@ func TestQuotedHyphenIsNotASplay(t *testing.T) {
 
 func TestDataAndFlagsProblems(t *testing.T) {
 	parseErr(t, "data\n", 1, 1, "takes a style")
-	parseErr(t, "data topofil from to\n", 1, 6, "unknown data style")
+	parseErr(t, "data chained from to\n", 1, 6, "unknown data style")
 	parseErr(t, "data normal from to tape compass depth\n", 1, 34, "unknown field")
 	parseErr(t, "data normal from to tape tape compass clino\n", 1, 26, "given twice")
 	parseErr(t, "data normal from to tape compass\n", 1, 1, "needs the clino field")

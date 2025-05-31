@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/craftbyte-dev/clinoline/geom"
@@ -31,6 +32,10 @@ const (
 	ColEast
 	ColNorth
 	ColUp
+	// ColFromCount and ColToCount are a topofil counter's readings at each
+	// end, in place of the tape.
+	ColFromCount
+	ColToCount
 )
 
 var columnNames = map[string]Column{
@@ -41,10 +46,11 @@ var columnNames = map[string]Column{
 	"ignore":    ColIgnore,
 	"fromdepth": ColFromDepth, "todepth": ColToDepth,
 	"east": ColEast, "dx": ColEast, "north": ColNorth, "dy": ColNorth, "up": ColUp, "dz": ColUp,
+	"fromcount": ColFromCount, "tocount": ColToCount,
 }
 
 func (c Column) String() string {
-	return [...]string{"from", "to", "tape", "compass", "clino", "ignore", "fromdepth", "todepth", "east", "north", "up"}[c]
+	return [...]string{"from", "to", "tape", "compass", "clino", "ignore", "fromdepth", "todepth", "east", "north", "up", "fromcount", "tocount"}[c]
 }
 
 // Order is the style of the rows and the order their fields are written.
@@ -61,6 +67,7 @@ var styles = map[string]Order{
 	"normal":    normalOrder,
 	"diving":    {Style: "diving", Columns: []Column{ColFrom, ColTo, ColTape, ColCompass, ColFromDepth, ColToDepth}},
 	"cartesian": {Style: "cartesian", Columns: []Column{ColFrom, ColTo, ColEast, ColNorth, ColUp}},
+	"topofil":   {Style: "topofil", Columns: []Column{ColFrom, ColTo, ColFromCount, ColToCount, ColCompass, ColClino}},
 }
 
 func (o Order) describe() string {
@@ -211,8 +218,15 @@ func (p *parser) row(l Line) error {
 	if order.Style == "cartesian" {
 		return p.cartesian(leg, field)
 	}
-	tape, err := measure.ParseLength(field[ColTape].Text, set.Units.Tape)
-	if err != nil {
+	var tape float64
+	if order.Style == "topofil" {
+		counts, err := counter(field, set.Units.Counter)
+		if err != nil {
+			return err
+		}
+		leg.Counts = &counts
+		tape = counts[1] - counts[0]
+	} else if tape, err = measure.ParseLength(field[ColTape].Text, set.Units.Tape); err != nil {
 		return errorf(field[ColTape].Pos, "%v", err)
 	}
 	foreC, backC, err := split(field[ColCompass])
@@ -347,4 +361,26 @@ func (p *parser) cartesian(leg *Leg, field map[Column]Token) error {
 	s := p.top().survey
 	s.Legs = append(s.Legs, leg)
 	return nil
+}
+
+// counter reads the two counter readings of a topofil row. The thread is
+// paid out as the surveyor walks, so the count must not go down; a
+// counter that was reset is shown by starting the next row from zero.
+func counter(field map[Column]Token, unit measure.LengthUnit) ([2]float64, error) {
+	var c [2]float64
+	for i, col := range []Column{ColFromCount, ColToCount} {
+		tok := field[col]
+		v, err := strconv.ParseFloat(tok.Text, 64)
+		if err != nil || !(v >= 0 && v < 1e6) {
+			return c, errorf(tok.Pos, "%q is not a counter reading", tok.Text)
+		}
+		c[i] = unit.Metres(v)
+	}
+	if c[1] < c[0] {
+		return c, errorf(field[ColToCount].Pos, "the counter went back from %s to %s", field[ColFromCount].Text, field[ColToCount].Text)
+	}
+	if c[1]-c[0] > measure.MaxLength {
+		return c, errorf(field[ColToCount].Pos, "a leg of %.0f m on the counter is too long", c[1]-c[0])
+	}
+	return c, nil
 }

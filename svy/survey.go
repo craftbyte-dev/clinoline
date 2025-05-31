@@ -110,7 +110,10 @@ type Leg struct {
 	// leg, in metres below the surface, which give the leg its slope.
 	Depths *[2]float64
 	// Offset is the displacement of a cartesian leg, given directly.
-	Offset   *geom.Vec3
+	Offset *geom.Vec3
+	// Counts holds a topofil counter's readings at From and To, in metres;
+	// the leg is their difference.
+	Counts   *[2]float64
 	Flags    Flags
 	Settings *Settings
 }
@@ -137,6 +140,12 @@ func (l *Leg) Reduce() (Reduced, error) {
 		return Reduced{Vector: *l.Offset, Cov: geom.Diagonal(v, v, v), Reading: l.Fore}, nil
 	}
 	r := s.Cal.Correct(l.Fore)
+	if l.Counts != nil {
+		// the counter's zero cancels in the difference; only its scale
+		// matters, and the tape's calibration does not apply at all
+		c := s.Cal[shot.Counter]
+		r.Tape = c.Apply(l.Counts[1]) - c.Apply(l.Counts[0])
+	}
 	var b shot.Backsight
 	if l.Back != nil {
 		r, b = shot.Merge(r, s.Cal.CorrectBack(*l.Back), s.Back)
