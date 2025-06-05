@@ -52,6 +52,7 @@ func init() {
 		{"stats", "[-units metres|feet] <file.svy>", "report the surveyed length, depth and extent", statsTool},
 		{"blunders", "[-over score] [-all] <file.svy>", "point at the legs most likely to be misread", blundersTool},
 		{"history", "[-trips] <file.svy>", "total the length surveyed by year and by surveyor", historyTool},
+		{"leads", "[-kind lead|dig|aven|sump|choke] <file.svy>", "list the leads still to push, deepest first", leadsTool},
 		{"plan", "[-o plan.svg] [-names] [-splays] [-walls=false] [-width px] <file.svy>", "draw the survey from above as SVG", planTool},
 		{"elevation", "[-o elevation.svg] [-names] [-splays] [-walls=false] [-width px] <file.svy>", "draw the extended elevation as SVG", elevationTool},
 		{"export", "[-format csv|dxf] [-o file] [-splays] <file.svy>", "write the stations as CSV or the centre line as DXF", exportTool},

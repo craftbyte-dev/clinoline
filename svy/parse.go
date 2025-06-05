@@ -156,6 +156,8 @@ func (p *parser) line(l Line) error {
 		return p.include(l)
 	case "grid":
 		return p.grid(l)
+	case "mark":
+		return p.mark(l)
 	}
 	return p.row(l)
 }

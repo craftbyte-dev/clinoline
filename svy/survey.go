@@ -28,6 +28,7 @@ type Survey struct {
 	Team    []Member
 	Walls   []Walls
 	Extends []Extend
+	Marks   []Mark
 }
 
 // Prefix is what this survey puts in front of its station names.
