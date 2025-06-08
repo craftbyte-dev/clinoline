@@ -57,6 +57,7 @@ func init() {
 		{"elevation", "[-o elevation.svg] [-names] [-splays] [-walls=false] [-width px] <file.svy>", "draw the extended elevation as SVG", elevationTool},
 		{"export", "[-format csv|dxf] [-o file] [-splays] <file.svy>", "write the stations as CSV or the centre line as DXF", exportTool},
 		{"calib", "[-legs] <course.svy>", "work out instrument corrections from a calibration course", calibTool},
+		{"diff", "[-over metres] [-q] <old.svy> <new.svy>", "show which stations a change to the survey moved", diffTool},
 	}
 }
 
@@ -183,6 +184,11 @@ func (e *env) loadBoth() (*svy.Survey, *network.Network, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	return e.loadNamed(name)
+}
+
+// loadNamed reads, parses and builds one named file.
+func (e *env) loadNamed(name string) (*svy.Survey, *network.Network, error) {
 	text, err := e.read(name)
 	if err != nil {
 		return nil, nil, err
