@@ -6,6 +6,7 @@ import (
 
 	"github.com/craftbyte-dev/clinoline/adjust"
 	"github.com/craftbyte-dev/clinoline/measure"
+	"github.com/craftbyte-dev/clinoline/passage"
 	"github.com/craftbyte-dev/clinoline/stats"
 )
 
@@ -17,17 +18,21 @@ func statsTool(fs *flag.FlagSet) func(*env) error {
 		if err != nil {
 			return usageError{err.Error()}
 		}
-		n, err := e.load()
+		root, n, err := e.loadBoth()
 		if err != nil {
 			return err
 		}
+		walls, _ := passage.Collect(root, n)
+		vol := stats.Estimate(n, walls)
 		res, err := adjust.Adjust(n)
 		if err != nil {
 			return err
 		}
 		s := stats.Summarise(n, res.At)
 		if *asJSON {
-			return e.writeJSON(statsJSON(n, s))
+			j := statsJSON(n, s)
+			j.Volume, j.VolumeLegs = mm(vol.Total), vol.Legs
+			return e.writeJSON(j)
 		}
 		sym := "m"
 		if u == measure.Feet {
@@ -59,6 +64,16 @@ func statsTool(fs *flag.FlagSet) func(*env) error {
 				[]string{"extent", fmt.Sprintf("%s, between %s and %s", length(s.Extent), name(s.ExtentFrom), name(s.ExtentTo))},
 				[]string{"plan box", fmt.Sprintf("%s east by %s north", length(s.Max.E-s.Min.E), length(s.Max.N-s.Min.N))},
 			)
+		}
+		if vol.Legs > 0 {
+			cubic := "m3"
+			total := vol.Total
+			if u != measure.Metres {
+				total, cubic = u.From(u.From(u.From(vol.Total))), sym+"3"
+			}
+			b := n.Legs[vol.Biggest]
+			rows = append(rows, []string{"volume", fmt.Sprintf("about %s %s from %d legs (%s) with walls at both ends; most at %s to %s",
+				fixed(total, 0), cubic, vol.Legs, length(vol.Length), name(b.From), name(b.To))})
 		}
 		if s.Longest >= 0 {
 			l := n.Legs[s.Longest]

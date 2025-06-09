@@ -95,6 +95,8 @@ type jsonStats struct {
 	Extent     float64 `json:"extent"`
 	Highest    string  `json:"highest,omitempty"`
 	Lowest     string  `json:"lowest,omitempty"`
+	Volume     float64 `json:"volume"`
+	VolumeLegs int     `json:"volume_legs"`
 }
 
 func statsJSON(n *network.Network, s stats.Summary) jsonStats {

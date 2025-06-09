@@ -72,3 +72,22 @@ func TestStatsOfNothing(t *testing.T) {
 		t.Errorf("bad file gave %d", r.code)
 	}
 }
+
+func TestStatsVolume(t *testing.T) {
+	src := "a b 10 0 0\nb c 10 0 0\nwalls a 1 1 1 1\nwalls b 1 1 1 1\nwalls c 2 2 2 2\n"
+	r := run(t, src, "stats", "-")
+	if !strings.Contains(r.stdout, "volume           about 110 m3 from 2 legs (20.0 m) with walls at both ends; most at b to c") {
+		t.Errorf("volume\n%s", r.stdout)
+	}
+	r = run(t, src, "stats", "-units", "feet", "-")
+	if !strings.Contains(r.stdout, "about 3883 ft3") {
+		t.Errorf("volume in feet\n%s", r.stdout)
+	}
+	r = run(t, src, "stats", "-json", "-")
+	if !strings.Contains(r.stdout, `"volume": 109.956`) || !strings.Contains(r.stdout, `"volume_legs": 2`) {
+		t.Errorf("json\n%s", r.stdout)
+	}
+	if r := run(t, "a b 1 0 0\n", "stats", "-"); strings.Contains(r.stdout, "volume") {
+		t.Errorf("no walls\n%s", r.stdout)
+	}
+}
