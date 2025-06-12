@@ -1,0 +1,25 @@
+# Blackmoss Pot, a made up cave used to show what clinoline does.
+# The entrance is fixed by GPS in grid coordinates, so the readings
+# are turned by the declination and the grid convergence.
+
+magnetic 2015-01-01 -2.62
+magnetic 2020-01-01 -2.03
+magnetic 2025-01-01 -1.47
+declination auto
+grid convergence -0.62
+fix entrance.e0 412530.00 318204.00 342.00
+mark entrance entrance.e0 "shaft under the rowan tree"
+
+include "entrance.svy"
+include "streamway.svy"
+include "sump.svy"
+equate entrance.e7 stream.s0
+
+# a second entrance found from inside, joined by a surface GPS fix
+survey surface
+  date 2025-06-01
+  flags surface
+  data cartesian
+  /entrance.e0 top2 60.50 -48.00 -6.00
+end surface
+mark entrance surface.top2 "sink in the bracken"

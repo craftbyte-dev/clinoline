@@ -1,0 +1,15 @@
+# Calibration course on the hut field, read before the season
+declination -1.47
+date 2025-02-01
+fix m0 0 0 0
+fix m1 14 6 1.5
+fix m2 25 -9 -1
+fix m3 8 -22 2.5
+fix m4 -12 -10 -0.5
+fix m5 -7 13 1
+m0 m1 15.34 069.9 +04.9
+m1 m2 18.80 146.1 -07.9
+m2 m3 21.71 235.2 +08.7
+m3 m4 23.55 304.0 -08.0
+m4 m5 23.61 014.5 +03.1
+m5 m0 14.83 154.7 -04.3

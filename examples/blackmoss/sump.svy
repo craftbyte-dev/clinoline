@@ -1,0 +1,11 @@
+# Sump 1, line survey by divers with a depth gauge
+survey sump
+  date 2025-05-17
+  team "Owen Price" book
+  data diving
+  sd depth 0.15
+  /stream.s6  d1    9.67 262.3  0.4  3.9
+  d1          d2   12.52 245.8  3.9  9.9
+  d2          d3    8.38 271.7  9.9  7.4
+  mark sump d3 "line ends at a squeeze, 12 m depth"
+end sump

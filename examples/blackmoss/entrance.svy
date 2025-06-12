@@ -1,0 +1,30 @@
+# Entrance series, surveyed on the first trip of the 2025 season
+survey entrance
+  date 2025-02-14
+  team "Rhian Morgan" book
+  team "Dev Patel" instruments
+  team "Tom Ashby" tape
+  backs plain
+  e0   e1    12.03   -     DOWN
+  e1   -      2.43 307.2 -08.4
+  e1   e2     6.39 116.7/297.4 -13.3/+13.4
+  e2   -      2.49 011.9 +04.3
+  e2   e3     8.68 131.6 -15.9
+  e3   -      1.55 165.4 +03.3
+  e3   e4     7.94 097.4/277.1 -05.4/+05.5
+  e4   -      2.34 102.6 +04.3
+  e4   e5     9.51   -     DOWN
+  e5   -      1.35 274.0 -02.7
+  e5   e6    11.27 152.9/333.5 -01.9/+02.7
+  e6   -      2.32 262.5 +09.3
+  e6   e7     9.64 170.7 -06.6
+  e7   -      2.32 164.9 -05.1
+  walls e1 2.1 1.3 0.7 2.2
+  walls e2 0.9 1.8 1.1 0.8
+  walls e3 2.0 1.5 1.0 1.9
+  walls e4 1.2 1.6 0.9 0.6
+  walls e5 1.5 0.5 1.4 0.5
+  walls e6 0.9 1.3 1.7 0.9
+  walls e7 2.1 0.8 0.4 2.0
+  mark lead e3 "draughting crawl on the left, too tight without a hammer"
+end entrance
