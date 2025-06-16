@@ -70,3 +70,10 @@ func TestPlanProblems(t *testing.T) {
 		t.Errorf("untitled\n%s", r.stdout)
 	}
 }
+
+func TestPlanDepth(t *testing.T) {
+	r := run(t, walled, "plan", "-depth", "-")
+	if r.code != cli.OK || !strings.Contains(r.stdout, "stroke:hsl(") {
+		t.Errorf("plan -depth gave %d\n%s", r.code, r.stdout)
+	}
+}

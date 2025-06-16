@@ -87,6 +87,11 @@ func (s *svg) line(x1, y1, x2, y2 float64, class string) {
 	s.printf(`<line class="%s" x1="%s" y1="%s" x2="%s" y2="%s"/>`+"\n", class, num(x1), num(y1), num(x2), num(y2))
 }
 
+// coloured draws a centre line leg in a colour of its own.
+func (s *svg) coloured(x1, y1, x2, y2 float64, colour string) {
+	s.printf(`<line class="leg" style="stroke:%s" x1="%s" y1="%s" x2="%s" y2="%s"/>`+"\n", colour, num(x1), num(y1), num(x2), num(y2))
+}
+
 func (s *svg) polygon(pts [][2]float64, class string) {
 	var b strings.Builder
 	for i, p := range pts {

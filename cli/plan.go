@@ -20,6 +20,7 @@ func planTool(fs *flag.FlagSet) func(*env) error {
 	splays := fs.Bool("splays", false, "draw the splay legs")
 	walls := fs.Bool("walls", true, "fill in the passage from the wall measurements")
 	width := fs.Float64("width", 800, "page width in pixels")
+	depth := fs.Bool("depth", false, "colour the centre line by height, with a key")
 	return func(e *env) error {
 		if *out != "" && !strings.EqualFold(filepath.Ext(*out), ".svg") {
 			return usageError{"the drawing is SVG, so its file should end in .svg"}
@@ -36,7 +37,7 @@ func planTool(fs *flag.FlagSet) func(*env) error {
 		for _, p := range problems {
 			fmt.Fprintf(e.stderr, "warning: %v\n", p)
 		}
-		opt := render.Options{Width: *width, Title: title(root), Names: *names, Splays: *splays, Walls: *walls}
+		opt := render.Options{Width: *width, Title: title(root), Names: *names, Splays: *splays, Walls: *walls, Depth: *depth}
 		var buf bytes.Buffer
 		if err := render.Plan(&buf, n, res.At, passage.Outlines(n, res.At, w), opt); err != nil {
 			return err

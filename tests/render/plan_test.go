@@ -190,3 +190,42 @@ func TestScaleBarLengths(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanColouredByDepth(t *testing.T) {
+	c := load(t, "fix a 0 0 100\na b 10 0 0\nb c 50 - DOWN\nc d 10 90 0\nflags surface\na z 5 270 0\n")
+	var b strings.Builder
+	if err := render.Plan(&b, c.n, c.at, nil, render.Options{Depth: true}); err != nil {
+		t.Fatal(err)
+	}
+	doc := b.String()
+	count := wellFormed(t, doc)
+	// the top leg is blue, the bottom one red, the shaft half way
+	for _, w := range []string{"stroke:hsl(220,75%,42%)", "stroke:hsl(0,75%,42%)", "stroke:hsl(110,75%,42%)"} {
+		if !strings.Contains(doc, w) {
+			t.Errorf("no %s\n%s", w, doc)
+		}
+	}
+	if count["rect"] != 11 || !strings.Contains(doc, ">100 m<") || !strings.Contains(doc, ">50 m<") {
+		t.Errorf("key missing\n%s", doc)
+	}
+	if !strings.Contains(doc, `class="surface"`) {
+		t.Error("the surface leg lost its own style")
+	}
+}
+
+func TestPlanDepthOfALevelCave(t *testing.T) {
+	c := load(t, "fix a 0 0 0\na b 10 0 0\n")
+	var b strings.Builder
+	if err := render.Plan(&b, c.n, c.at, nil, render.Options{Depth: true}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "stroke:hsl(220,75%,42%)") {
+		t.Errorf("level cave\n%s", b.String())
+	}
+	e := load(t, "")
+	b.Reset()
+	if err := render.Plan(&b, e.n, e.at, nil, render.Options{Depth: true}); err != nil {
+		t.Fatal(err)
+	}
+	wellFormed(t, b.String())
+}
