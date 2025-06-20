@@ -4,6 +4,8 @@
 package extend
 
 import (
+	"math"
+
 	"github.com/craftbyte-dev/clinoline/geom"
 	"github.com/craftbyte-dev/clinoline/network"
 	"github.com/craftbyte-dev/clinoline/svy"
@@ -127,6 +129,26 @@ func Lay(n *network.Network, at []geom.Vec3, dirs map[int]svy.Direction) Elevati
 				}
 			}
 		}
+	}
+	return e
+}
+
+// Project lays the survey out as a projected elevation: the cave as seen
+// from far off, looking along the given bearing, with nothing unrolled.
+// Across the sheet runs the direction to the viewer's right, so looking
+// north puts east to the right, as a plan would.
+func Project(at []geom.Vec3, facing float64) Elevation {
+	r := (facing + 90) * math.Pi / 180
+	across := geom.Vec3{E: math.Sin(r), N: math.Cos(r)}
+	e := Elevation{
+		X:   make([]float64, len(at)),
+		Z:   make([]float64, len(at)),
+		Dir: make([]int, len(at)),
+	}
+	for i, p := range at {
+		e.X[i] = p.Dot(across)
+		e.Z[i] = p.Z
+		e.Dir[i] = 1
 	}
 	return e
 }

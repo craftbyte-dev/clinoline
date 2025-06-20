@@ -32,3 +32,19 @@ func TestElevationCommand(t *testing.T) {
 		t.Errorf("bad file gave %d", r.code)
 	}
 }
+
+func TestProjectedElevationCommand(t *testing.T) {
+	src := walled + "extend left upper.b\n"
+	r := run(t, src, "elevation", "-facing", "N90E", "-")
+	if r.code != cli.OK || !strings.HasPrefix(r.stdout, "<svg ") || !strings.Contains(r.stderr, "does not use the extend lines") {
+		t.Errorf("projected gave %d %q", r.code, r.stderr)
+	}
+	r = run(t, walled, "elevation", "-facing", "east", "-")
+	if r.code != cli.Usage || !strings.Contains(r.stderr, "bearing") {
+		t.Errorf("a bad bearing gave %+v", r)
+	}
+	r = run(t, walled, "elevation", "-facing", "45", "-")
+	if r.code != cli.OK || strings.Contains(r.stderr, "extend lines") {
+		t.Errorf("without extend lines gave %+v", r)
+	}
+}

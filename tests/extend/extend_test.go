@@ -155,3 +155,30 @@ func TestExtendProblems(t *testing.T) {
 		t.Error("direction names")
 	}
 }
+
+func TestProjectedElevation(t *testing.T) {
+	root, _ := svy.Parse("t.svy", "fix a 0 0 0\na b 10 90 0\nb c 10 0 -20\n")
+	n, _ := network.Build(root)
+	r, _ := adjust.Adjust(n)
+	b, _ := n.Lookup("b")
+	c, _ := n.Lookup("c")
+	// looking north, east runs to the right
+	north := extend.Project(r.At, 0)
+	if !near(north.X[b], 10) || !near(north.X[c], 10) {
+		t.Errorf("looking north b at %v, c at %v", north.X[b], north.X[c])
+	}
+	// looking east, south runs to the right, so c, north of b, is left
+	east := extend.Project(r.At, 90)
+	if !near(east.X[b], 0) || !(east.X[c] < -9) || !near(east.Z[c], r.At[c].Z) {
+		t.Errorf("looking east b at %v, c at %v", east.X[b], east.X[c])
+	}
+	for _, d := range east.Dir {
+		if d != 1 {
+			t.Errorf("direction %d", d)
+		}
+	}
+	// and looking west the sheet is the mirror of looking east
+	if west := extend.Project(r.At, 270); !near(west.X[c], -east.X[c]) || !near(west.X[b], 0) {
+		t.Errorf("looking west c at %v", west.X[c])
+	}
+}
