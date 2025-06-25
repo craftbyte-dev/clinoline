@@ -13,6 +13,7 @@ import (
 func statsTool(fs *flag.FlagSet) func(*env) error {
 	units := fs.String("units", "metres", "report lengths in `metres or feet`")
 	asJSON := fs.Bool("json", false, "write the figures as JSON, always in metres")
+	by := fs.String("by", "", "break the length down by `survey` instead")
 	return func(e *env) error {
 		u, err := measure.ParseLengthUnit(*units)
 		if err != nil {
@@ -22,11 +23,25 @@ func statsTool(fs *flag.FlagSet) func(*env) error {
 		if err != nil {
 			return err
 		}
+		if *by != "" && *by != "survey" {
+			return usageError{"stats can only be broken down by survey"}
+		}
 		walls, _ := passage.Collect(root, n)
 		vol := stats.Estimate(n, walls)
 		res, err := adjust.Adjust(n)
 		if err != nil {
 			return err
+		}
+		if *by == "survey" {
+			sym := map[measure.LengthUnit]string{measure.Metres: "m", measure.Feet: "ft", measure.Yards: "yd"}[u]
+			rows := [][]string{{"survey", "legs", "length", "top", "bottom"}}
+			// every leg starts at a named station, so every part has a
+			// top and a bottom
+			for _, p := range stats.Parts(root, n, res.At) {
+				rows = append(rows, []string{p.Name, fmt.Sprint(p.Legs), fixed(u.From(p.Length), 1) + " " + sym, fixed(u.From(p.Top), 1), fixed(u.From(p.Bottom), 1)})
+			}
+			table(e.stdout, rows, 1, 2, 3, 4)
+			return nil
 		}
 		s := stats.Summarise(n, res.At)
 		if *asJSON {

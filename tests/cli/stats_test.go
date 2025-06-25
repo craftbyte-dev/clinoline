@@ -91,3 +91,23 @@ func TestStatsVolume(t *testing.T) {
 		t.Errorf("no walls\n%s", r.stdout)
 	}
 }
+
+func TestStatsBySurvey(t *testing.T) {
+	src := "fix a 0 0 100\nsurvey up\n /a b 10 0 0\nend\nsurvey down\n /up.b c 20 - DOWN\nend\n"
+	r := run(t, src, "stats", "-by", "survey", "-")
+	want := "" +
+		"survey  legs  length    top  bottom\n" +
+		"up         1  10.0 m  100.0   100.0\n" +
+		"down       1  20.0 m  100.0    80.0\n"
+	if r.code != cli.OK || r.stdout != want {
+		t.Errorf("by survey gave %d\n%s\nwant\n%s", r.code, r.stdout, want)
+	}
+	r = run(t, src, "stats", "-by", "survey", "-units", "feet", "-")
+	if !strings.Contains(r.stdout, "65.6 ft") {
+		t.Errorf("in feet\n%s", r.stdout)
+	}
+	r = run(t, src, "stats", "-by", "year", "-")
+	if r.code != cli.Usage {
+		t.Errorf("by year gave %d", r.code)
+	}
+}
