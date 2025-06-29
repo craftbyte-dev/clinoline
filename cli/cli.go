@@ -58,6 +58,7 @@ func init() {
 		{"export", "[-format csv|dxf] [-o file] [-splays] <file.svy>", "write the stations as CSV or the centre line as DXF", exportTool},
 		{"calib", "[-legs] <course.svy>", "work out instrument corrections from a calibration course", calibTool},
 		{"diff", "[-over metres] [-q] <old.svy> <new.svy>", "show which stations a change to the survey moved", diffTool},
+		{"station", "<file.svy> <station>", "show where one station is and every leg that meets it", stationTool},
 	}
 }
 
