@@ -210,3 +210,45 @@ func TestLongTraversesCountTheirLegs(t *testing.T) {
 		t.Errorf("blunders\n%s", r.stdout)
 	}
 }
+
+func TestReduceUnitsAndOrder(t *testing.T) {
+	src := "fix a 0 0 0\na c 30.48 0 0\nc b 10 - DOWN\n"
+	r := run(t, src, "reduce", "-units", "feet", "-")
+	if !strings.Contains(r.stdout, "c        0.000  100.000    0.000") {
+		t.Errorf("feet\n%s", r.stdout)
+	}
+	r = run(t, src, "reduce", "-units", "yards", "-")
+	if !strings.Contains(r.stdout, "33.333") {
+		t.Errorf("yards\n%s", r.stdout)
+	}
+	r = run(t, src, "reduce", "-sort", "name", "-")
+	if names := firstColumn(r.stdout); names != "a b c" {
+		t.Errorf("by name %q", names)
+	}
+	r = run(t, src, "reduce", "-sort", "height", "-")
+	if names := firstColumn(r.stdout); names != "a c b" && names != "c a b" {
+		t.Errorf("by height %q", names)
+	}
+	r = run(t, square, "reduce", "-moved", "-sort", "moved", "-")
+	if names := firstColumn(r.stdout); !strings.HasPrefix(names, "c d") {
+		t.Errorf("by moved %q", names)
+	}
+	for _, args := range [][]string{
+		{"reduce", "-units", "chains", "-"},
+		{"reduce", "-sort", "moved", "-"},
+		{"reduce", "-sort", "age", "-"},
+	} {
+		if r := run(t, src, args...); r.code != cli.Usage {
+			t.Errorf("%v gave %+v", args, r)
+		}
+	}
+}
+
+// firstColumn is the station names of a reduce table, header left out.
+func firstColumn(out string) string {
+	var names []string
+	for _, l := range strings.Split(strings.TrimSpace(out), "\n")[1:] {
+		names = append(names, strings.Fields(l)[0])
+	}
+	return strings.Join(names, " ")
+}
