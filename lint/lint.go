@@ -4,11 +4,13 @@ package lint
 
 import (
 	"fmt"
+	"math"
 	"sort"
 
 	"github.com/craftbyte-dev/clinoline/adjust"
 	"github.com/craftbyte-dev/clinoline/blunder"
 	"github.com/craftbyte-dev/clinoline/extend"
+	"github.com/craftbyte-dev/clinoline/geom"
 	"github.com/craftbyte-dev/clinoline/network"
 	"github.com/craftbyte-dev/clinoline/passage"
 	"github.com/craftbyte-dev/clinoline/svy"
@@ -33,6 +35,10 @@ type Options struct {
 	// BlunderScore is the score over which a traverse is queried. Zero
 	// means 3.
 	BlunderScore float64
+	// Coincident is how close, in metres, two stations with no leg between
+	// them may come before they are queried as a missing equate. Zero
+	// means 0.05.
+	Coincident float64
 }
 
 func (o Options) withDefaults() Options {
@@ -44,6 +50,9 @@ func (o Options) withDefaults() Options {
 	}
 	if o.BlunderScore <= 0 {
 		o.BlunderScore = 3
+	}
+	if o.Coincident <= 0 {
+		o.Coincident = 0.05
 	}
 	return o
 }
@@ -102,14 +111,18 @@ func Check(root *svy.Survey, n *network.Network, opt Options) ([]Issue, error) {
 		add(src.Pos, "%s to %s is on a traverse that disagrees with the rest by %.2f m, %s", src.From, src.To, s.Gap.Len(), what)
 	}
 
+	res, err := adjust.Adjust(n)
+	if err != nil {
+		return nil, err
+	}
 	if n.Fixed() > 0 {
-		res, err := adjust.Adjust(n)
-		if err != nil {
-			return nil, err
-		}
 		for _, i := range res.Floating {
 			add(firstLeg(n, i), "nothing ties the piece of cave holding %s to the fixed stations", n.Stations[i].Name)
 		}
+	}
+	for _, p := range coincident(n, res.At, opt.Coincident) {
+		a, b := n.Stations[p[0]].Name, n.Stations[p[1]].Name
+		add(firstLeg(n, p[1]), "%s and %s are %.3f m apart with no leg between them; should they be equated?", a, b, res.At[p[0]].Sub(res.At[p[1]]).Len())
 	}
 	adj := n.Adjacent()
 	root.Walk(func(s *svy.Survey) {
@@ -155,4 +168,55 @@ func firstLeg(n *network.Network, station int) svy.Pos {
 		}
 	}
 	return svy.Pos{}
+}
+
+// coincident finds pairs of stations closer than tol with no leg between
+// them, which is how a forgotten equate shows once the survey is reduced.
+// Splay ends are left out, and so are pairs whose positions are not in the
+// same frame: a piece of cave with nothing fixed starts at the origin, so
+// it can only be compared with itself. Stations are dropped into cells
+// tol wide, so only neighbouring cells need comparing.
+func coincident(n *network.Network, at []geom.Vec3, tol float64) [][2]int {
+	joined := map[[2]int]bool{}
+	for _, l := range n.Legs {
+		joined[[2]int{min(l.From, l.To), max(l.From, l.To)}] = true
+	}
+	// frame is the piece of cave a station is in, or -1 for every piece
+	// tied to the fixes, which share the fixes' coordinates
+	frame := make([]int, len(n.Stations))
+	for k, comp := range n.Components() {
+		f := k
+		for _, i := range comp {
+			if n.Stations[i].Fixed {
+				f = -1
+			}
+		}
+		for _, i := range comp {
+			frame[i] = f
+		}
+	}
+	cell := func(p geom.Vec3) [3]int {
+		return [3]int{int(math.Floor(p.E / tol)), int(math.Floor(p.N / tol)), int(math.Floor(p.Z / tol))}
+	}
+	grid := map[[3]int][]int{}
+	var out [][2]int
+	for i, s := range n.Stations {
+		if svy.Anonymous(s.Name) {
+			continue
+		}
+		c := cell(at[i])
+		for dx := -1; dx <= 1; dx++ {
+			for dy := -1; dy <= 1; dy++ {
+				for dz := -1; dz <= 1; dz++ {
+					for _, j := range grid[[3]int{c[0] + dx, c[1] + dy, c[2] + dz}] {
+						if frame[i] == frame[j] && at[i].Sub(at[j]).Len() < tol && !joined[[2]int{j, i}] {
+							out = append(out, [2]int{j, i})
+						}
+					}
+				}
+			}
+		}
+		grid[c] = append(grid[c], i)
+	}
+	return out
 }

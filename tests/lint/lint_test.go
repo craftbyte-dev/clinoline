@@ -118,3 +118,49 @@ func TestNothingFixedIsNotQueried(t *testing.T) {
 		t.Errorf("issues %v", got)
 	}
 }
+
+func TestMissingEquate(t *testing.T) {
+	src := `
+fix a 0 0 0
+survey one
+  /a 1 10 0 0
+  1 2 10 90 0
+end
+survey two
+  /a x 10 90 0
+  x y 9.98 0 0
+end
+`
+	got := check(t, src, lint.Options{})
+	has(t, got, "one.2 and two.y are 0.020 m apart with no leg between them; should they be equated?")
+	if got := check(t, src+"equate one.2 two.y\n", lint.Options{}); len(got) != 0 {
+		t.Errorf("equated, still\n%s", strings.Join(got, "\n"))
+	}
+	if got := check(t, src, lint.Options{Coincident: 0.01}); len(got) != 0 {
+		t.Errorf("a tighter tolerance still queried\n%s", strings.Join(got, "\n"))
+	}
+}
+
+func TestStationsJoinedByALegAreNotQueried(t *testing.T) {
+	// a very short leg between two named stations is not a missing equate
+	if got := check(t, "fix a 0 0 0\na b 0.01 0 0\nb - 0.01 90 0\n", lint.Options{}); len(got) != 0 {
+		t.Errorf("issues\n%s", strings.Join(got, "\n"))
+	}
+}
+
+func TestCoincidentAcrossCellEdges(t *testing.T) {
+	// the two stations straddle a cell boundary at 0.05
+	src := "fix a 0.049 0 0\nfix b 0.051 0 0\na c 1 0 0\nb d 1 180 0\n"
+	has(t, check(t, src, lint.Options{}), "a and b are 0.002 m apart")
+}
+
+func TestFloatingPiecesAreNotComparedWithEachOther(t *testing.T) {
+	// each unfixed piece starts at the origin, so a and p sit together
+	// without being the same place
+	if got := check(t, "a b 10 0 0\np q 1 0 0\n", lint.Options{}); len(got) != 0 {
+		t.Errorf("issues %v", got)
+	}
+	// but within one floating piece the check still applies
+	got := check(t, "a b 10 0 0\nb c 10 90 0\na d 10 90 0\nd e 9.99 0 0\n", lint.Options{})
+	has(t, got, "c and e are 0.010 m apart")
+}
