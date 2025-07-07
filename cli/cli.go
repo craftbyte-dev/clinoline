@@ -85,7 +85,7 @@ func usage(w io.Writer) {
 	fmt.Fprintln(w, "  version    print the version")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, `A file of "-" is read from standard input. Run "clinoline help <command>"`)
-	fmt.Fprintln(w, "for a command's options.")
+	fmt.Fprintln(w, `for a command's options, and "clinoline help format" for the file format.`)
 }
 
 // Run runs one command and returns the exit status.
@@ -98,6 +98,10 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	case "help", "-h", "-help", "--help":
 		if len(args) == 1 {
 			usage(stdout)
+			return OK
+		}
+		if args[1] == "format" {
+			writeReference(stdout)
 			return OK
 		}
 		for _, t := range tools {

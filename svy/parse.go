@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"path"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -116,48 +117,48 @@ func (p *parser) run(file, text string) error {
 	return nil
 }
 
+// directives maps each keyword to the method that reads its line. A line
+// whose first word is none of these is a row of readings.
+var directives map[string]func(*parser, Line) error
+
+func init() {
+	directives = map[string]func(*parser, Line) error{
+		"survey":      (*parser).begin,
+		"end":         (*parser).end,
+		"fix":         (*parser).fix,
+		"equate":      (*parser).equate,
+		"units":       (*parser).units,
+		"calibrate":   (*parser).calibrate,
+		"declination": (*parser).declination,
+		"backs":       (*parser).backs,
+		"tolerance":   (*parser).tolerance,
+		"sd":          (*parser).sd,
+		"date":        (*parser).date,
+		"team":        (*parser).team,
+		"magnetic":    (*parser).magnetic,
+		"walls":       (*parser).walls,
+		"extend":      (*parser).extend,
+		"data":        (*parser).data,
+		"flags":       (*parser).flags,
+		"include":     (*parser).include,
+		"grid":        (*parser).grid,
+		"mark":        (*parser).mark,
+	}
+}
+
+// Keywords lists every directive keyword, in alphabetical order.
+func Keywords() []string {
+	out := make([]string, 0, len(directives))
+	for k := range directives {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
 func (p *parser) line(l Line) error {
-	switch l.Keyword() {
-	case "survey":
-		return p.begin(l)
-	case "end":
-		return p.end(l)
-	case "fix":
-		return p.fix(l)
-	case "equate":
-		return p.equate(l)
-	case "units":
-		return p.units(l)
-	case "calibrate":
-		return p.calibrate(l)
-	case "declination":
-		return p.declination(l)
-	case "backs":
-		return p.backs(l)
-	case "tolerance":
-		return p.tolerance(l)
-	case "sd":
-		return p.sd(l)
-	case "date":
-		return p.date(l)
-	case "team":
-		return p.team(l)
-	case "magnetic":
-		return p.magnetic(l)
-	case "walls":
-		return p.walls(l)
-	case "extend":
-		return p.extend(l)
-	case "data":
-		return p.data(l)
-	case "flags":
-		return p.flags(l)
-	case "include":
-		return p.include(l)
-	case "grid":
-		return p.grid(l)
-	case "mark":
-		return p.mark(l)
+	if d, ok := directives[l.Keyword()]; ok {
+		return d(p, l)
 	}
 	return p.row(l)
 }
